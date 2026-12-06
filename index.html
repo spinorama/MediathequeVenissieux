@@ -1,0 +1,3312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Médiathèque de Vénissieux · Dominique Perrault (2001) — Interactive 3D, VR &amp; AR</title>
+  <meta name="description" content="Interactive 3D, WebXR VR, 1:1 AR Walk &amp; Tabletop AR architectural model of Dominique Perrault's Médiathèque de Vénissieux (2001)." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101318'/%3E%3Crect x='4' y='16' width='24' height='10' fill='none' stroke='%23e2e8f0' stroke-width='1.8'/%3E%3Crect x='9' y='7' width='14' height='9' fill='%23d97706' fill-opacity='0.88' stroke='%23f8fafc' stroke-width='1.5'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* =========================================================================
+       PERRAULT GLASS & ALUMINUM — FLOATING PILL DOCK UI SYSTEM
+       92%+ unobstructed architectural viewport on mobile & desktop
+       ========================================================================= */
+    :root {
+      --glass-bg: rgba(15, 18, 24, 0.72);
+      --glass-bg-strong: rgba(15, 18, 24, 0.86);
+      --glass-hover: rgba(255, 255, 255, 0.11);
+      --glass-active: rgba(255, 255, 255, 0.94);
+      --glass-active-ink: #0f1218;
+      --glass-border: rgba(255, 255, 255, 0.15);
+      --glass-border-strong: rgba(255, 255, 255, 0.24);
+      --ink: #f4f6f8;
+      --ink-muted: rgba(226, 232, 240, 0.66);
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.18);
+      --danger: #ef4444;
+      --shadow-float: 0 12px 36px rgba(0, 0, 0, 0.34), 0 1px 0 rgba(255, 255, 255, 0.08) inset;
+      --radius-pill: 999px;
+      --radius-sheet: 20px;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+      --blur: blur(20px) saturate(145%);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #10141c;
+      font-family: var(--font-sans);
+      color: var(--ink);
+      touch-action: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      touch-action: none;
+    }
+
+    /* DOM Overlay Root — Active in Browser 3D and Android Chrome WebXR AR */
+    #ui-overlay {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100dvh;
+      z-index: 10;
+      pointer-events: none;
+      transition: opacity 0.24s ease;
+    }
+
+    #ui-overlay.zen-hidden .hud-chrome {
+      opacity: 0;
+      pointer-events: none !important;
+      transform: translateY(8px);
+    }
+    #ui-overlay.zen-hidden .hud-chrome * {
+      pointer-events: none !important;
+    }
+
+    /* Dedicated AR touch gesture surface (Tabletop AR spin / pinch / pan) */
+    #ar-touch-surface {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      touch-action: none;
+    }
+    #ar-touch-surface.active {
+      pointer-events: auto;
+    }
+
+    /* =========================================================================
+       TOP CORNERS: MINIMAL TITLE BADGE (LEFT) + ZEN / EXIT XR (RIGHT)
+       ========================================================================= */
+    .top-left-badge {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      z-index: 20;
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px 8px 12px;
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-float);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+      max-width: calc(100vw - 110px);
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.7);
+      flex-shrink: 0;
+      transition: background 0.3s ease, box-shadow 0.3s ease;
+    }
+    .status-dot.ready {
+      background: #22c55e;
+      box-shadow: 0 0 10px rgba(34, 197, 94, 0.6);
+    }
+
+    .title-stack {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      line-height: 1.15;
+    }
+
+    .title-main {
+      font-size: 12.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .title-sub {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .top-right-actions {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 35;
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .icon-circle-btn {
+      width: 38px;
+      height: 38px;
+      border-radius: 50%;
+      border: 1px solid var(--glass-border);
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      color: var(--ink);
+      box-shadow: var(--shadow-float);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .icon-circle-btn:hover {
+      background: var(--glass-bg-strong);
+      border-color: var(--glass-border-strong);
+    }
+    .icon-circle-btn:active {
+      transform: scale(0.94);
+    }
+    .icon-circle-btn.active {
+      background: var(--glass-active);
+      color: var(--glass-active-ink);
+      border-color: transparent;
+    }
+
+    .exit-xr-pill {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      height: 38px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      background: rgba(220, 38, 38, 0.88);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      color: #ffffff;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      cursor: pointer;
+      box-shadow: var(--shadow-float);
+    }
+    .exit-xr-pill.visible {
+      display: inline-flex;
+    }
+
+    /* Subtle Auto-Fading Status Toast (Below Top-Left Badge, never persistent clutter) */
+    #status-toast {
+      position: fixed;
+      top: calc(max(14px, env(safe-area-inset-top)) + 48px);
+      left: max(14px, env(safe-area-inset-left));
+      z-index: 19;
+      pointer-events: none;
+      padding: 6px 12px;
+      border-radius: var(--radius-pill);
+      background: rgba(15, 18, 24, 0.78);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: rgba(244, 246, 248, 0.92);
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.03em;
+      max-width: calc(100vw - 28px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+    #status-toast.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* =========================================================================
+       BOTTOM FLOATING COMMAND DOCK + SINGLE CONTEXTUAL POPOVER SHEETS
+       ========================================================================= */
+    .dock-anchor {
+      position: fixed;
+      left: 50%;
+      bottom: max(16px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: calc(100vw - 24px);
+      max-width: 560px;
+      pointer-events: none;
+      transition: opacity 0.22s ease, transform 0.22s ease;
+    }
+
+    /* Contextual AR Mini-Pill (Only visible inside 1:1 AR or Tabletop AR) */
+    #ar-mini-bar {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 5px;
+      padding: 6px 8px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border-strong);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-float);
+      pointer-events: auto;
+      max-width: 100%;
+    }
+    #ar-mini-bar.visible {
+      display: inline-flex;
+    }
+
+    .ar-scale-tag {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      color: var(--accent);
+      padding: 0 8px 0 6px;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
+    }
+
+    .mini-btn {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      border-radius: var(--radius-pill);
+      padding: 6px 10px;
+      font-family: var(--font-sans);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+      transition: background 0.14s ease, transform 0.1s ease;
+    }
+    .mini-btn:hover { background: rgba(255, 255, 255, 0.16); }
+    .mini-btn:active { transform: scale(0.95); }
+    .mini-btn.primary {
+      background: var(--glass-active);
+      color: var(--glass-active-ink);
+      border-color: transparent;
+    }
+
+    /* Floating Popover Sheets (Only ONE open at a time, hovers cleanly above pill dock) */
+    .popover-sheet {
+      display: none;
+      width: 100%;
+      max-width: 440px;
+      background: var(--glass-bg-strong);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border-strong);
+      border-radius: var(--radius-sheet);
+      box-shadow: var(--shadow-float);
+      padding: 14px;
+      pointer-events: auto;
+      animation: sheetIn 0.18s cubic-bezier(0.2, 0.85, 0.3, 1);
+      max-height: min(62dvh, 460px);
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
+    }
+    .popover-sheet.open {
+      display: block;
+    }
+
+    @keyframes sheetIn {
+      from { opacity: 0; transform: translateY(10px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+    }
+
+    .sheet-title {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+    }
+
+    .sheet-close {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.09);
+      color: var(--ink);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .sheet-close:hover { background: rgba(255, 255, 255, 0.18); }
+
+    /* Viewpoints Grid inside Sheet */
+    .vp-group-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin: 8px 2px 6px;
+    }
+    .vp-group-label:first-of-type { margin-top: 0; }
+
+    .vp-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 6px;
+    }
+
+    .vp-item {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink);
+      border-radius: 12px;
+      padding: 9px 10px;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .vp-item:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.22);
+    }
+    .vp-item.active {
+      background: var(--glass-active);
+      color: var(--glass-active-ink);
+      border-color: transparent;
+    }
+    .vp-num {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 600;
+      opacity: 0.58;
+      flex-shrink: 0;
+    }
+    .vp-item.active .vp-num { opacity: 0.72; }
+    .vp-name {
+      font-size: 12px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Spatial XR Cards inside Sheet */
+    .xr-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .xr-card {
+      appearance: none;
+      width: 100%;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--ink);
+      border-radius: 14px;
+      padding: 11px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.1s ease;
+    }
+    .xr-card:hover {
+      background: rgba(255, 255, 255, 0.13);
+      border-color: rgba(255, 255, 255, 0.26);
+    }
+    .xr-card:active { transform: scale(0.99); }
+    .xr-card.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: rgba(245, 158, 11, 0.65);
+    }
+
+    .xr-icon-box {
+      width: 38px;
+      height: 38px;
+      border-radius: 11px;
+      background: rgba(255, 255, 255, 0.1);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: var(--ink);
+    }
+    .xr-card.active .xr-icon-box {
+      background: var(--accent);
+      color: #0f1218;
+    }
+
+    .xr-copy {
+      flex: 1;
+      min-width: 0;
+    }
+    .xr-title {
+      font-size: 13px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .xr-desc {
+      font-size: 11px;
+      color: var(--ink-muted);
+      margin-top: 2px;
+      line-height: 1.3;
+    }
+    .xr-badge {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 2px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--ink-muted);
+    }
+    .xr-badge.live {
+      background: rgba(34, 197, 94, 0.22);
+      color: #86efac;
+    }
+
+    .xr-footer-link {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      background: rgba(255, 255, 255, 0.04);
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-size: 11.5px;
+      font-weight: 500;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .xr-footer-link:hover {
+      background: rgba(255, 255, 255, 0.1);
+      color: var(--ink);
+    }
+
+    /* Studio / Layers Controls inside Sheet */
+    .studio-section {
+      margin-bottom: 13px;
+    }
+    .studio-section:last-of-type {
+      margin-bottom: 0;
+    }
+
+    .studio-label {
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-muted);
+      margin-bottom: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .seg-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 4px;
+      padding: 3px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 7px 6px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .seg-btn:hover { color: var(--ink); }
+    .seg-btn.active {
+      background: var(--glass-active);
+      color: var(--glass-active-ink);
+    }
+
+    .layer-toggles {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .layer-chip {
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--ink-muted);
+      border-radius: 12px;
+      padding: 8px 8px;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.14s ease;
+    }
+    .layer-chip .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.25);
+    }
+    .layer-chip.on {
+      background: rgba(255, 255, 255, 0.14);
+      border-color: rgba(255, 255, 255, 0.28);
+      color: var(--ink);
+    }
+    .layer-chip.on .dot {
+      background: #22c55e;
+      box-shadow: 0 0 8px rgba(34, 197, 94, 0.7);
+    }
+
+    .kbd-footer {
+      margin-top: 12px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+      font-family: var(--font-mono);
+      font-size: 9.5px;
+      color: var(--ink-muted);
+      text-align: center;
+      letter-spacing: 0.03em;
+    }
+
+    /* THE MAIN FLOATING GLASS PILL DOCK */
+    .pill-dock {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px;
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-pill);
+      box-shadow: var(--shadow-float);
+      max-width: 100%;
+    }
+
+    .nav-segmented {
+      display: inline-flex;
+      align-items: center;
+      background: rgba(255, 255, 255, 0.07);
+      border-radius: var(--radius-pill);
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .nav-seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      white-space: nowrap;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .nav-seg-btn:hover { color: var(--ink); }
+    .nav-seg-btn.active {
+      background: var(--glass-active);
+      color: var(--glass-active-ink);
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 20px;
+      background: rgba(255, 255, 255, 0.14);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    .dock-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 12px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, transform 0.1s ease;
+    }
+    .dock-btn:hover { background: var(--glass-hover); }
+    .dock-btn:active { transform: scale(0.96); }
+    .dock-btn.open {
+      background: var(--glass-active);
+      color: var(--glass-active-ink);
+    }
+    .dock-btn.xr-accent {
+      background: var(--accent-soft);
+      color: #fde68a;
+    }
+    .dock-btn.xr-accent:hover {
+      background: rgba(245, 158, 11, 0.28);
+    }
+    .dock-btn.xr-accent.open {
+      background: var(--accent);
+      color: #0f1218;
+    }
+
+    .dock-vp-label {
+      max-width: 128px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* =========================================================================
+       VIRTUAL TOUCH WALK HUD (ONLY SHOWN IN TOUCH WALK OR 1:1 AR WALK)
+       ========================================================================= */
+    #touch-walk-hud {
+      display: none;
+      position: fixed;
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
+      bottom: calc(max(16px, env(safe-area-inset-bottom)) + 68px);
+      z-index: 18;
+      pointer-events: none;
+      justify-content: space-between;
+      align-items: flex-end;
+    }
+    #touch-walk-hud.visible {
+      display: flex;
+    }
+
+    .joy-base {
+      pointer-events: auto;
+      position: relative;
+      width: 104px;
+      height: 104px;
+      border-radius: 50%;
+      background: rgba(15, 18, 24, 0.56);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      box-shadow: var(--shadow-float);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .joy-base.active {
+      border-color: rgba(245, 158, 11, 0.8);
+      background: rgba(15, 18, 24, 0.72);
+    }
+    .joy-ring {
+      position: absolute;
+      inset: 14px;
+      border-radius: 50%;
+      border: 1px dashed rgba(255, 255, 255, 0.16);
+      pointer-events: none;
+    }
+    .joy-puck {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
+      pointer-events: none;
+      transform: translate(0, 0);
+    }
+    .joy-tag {
+      position: absolute;
+      bottom: 8px;
+      font-family: var(--font-mono);
+      font-size: 8.5px;
+      letter-spacing: 0.1em;
+      color: rgba(255, 255, 255, 0.55);
+      pointer-events: none;
+    }
+
+    .walk-pad {
+      pointer-events: auto;
+      display: grid;
+      grid-template-columns: repeat(2, 42px);
+      gap: 6px;
+      padding: 6px;
+      border-radius: 18px;
+      background: rgba(15, 18, 24, 0.58);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: var(--shadow-float);
+      touch-action: none;
+    }
+    .walk-pad-btn {
+      height: 38px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--ink);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      touch-action: none;
+    }
+    .walk-pad-btn.pressed, .walk-pad-btn:active {
+      background: var(--glass-active);
+      color: var(--glass-active-ink);
+    }
+
+    /* =========================================================================
+       MINIMAL LOADING SCREEN
+       ========================================================================= */
+    #loading-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at 50% 42%, #19202c 0%, #0d1118 100%);
+      color: var(--ink);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      transition: opacity 0.3s ease, visibility 0.3s ease;
+    }
+    #loading-screen.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .loader-mark {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-top-color: var(--accent);
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader-title {
+      font-size: 15px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+    }
+    .loader-sub {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--ink-muted);
+      letter-spacing: 0.04em;
+    }
+
+    /* =========================================================================
+       MOBILE ADAPTATIONS (360px - 680px)
+       ========================================================================= */
+    @media (max-width: 640px) {
+      .top-left-badge {
+        padding: 7px 12px 7px 10px;
+        gap: 8px;
+      }
+      .title-main { font-size: 11.5px; }
+      .title-sub { display: none; }
+
+      .pill-dock {
+        padding: 4px;
+        gap: 2px;
+      }
+      .nav-seg-btn {
+        padding: 7px 9px;
+        font-size: 11.5px;
+      }
+      .dock-btn {
+        padding: 7px 10px;
+        font-size: 11.5px;
+        gap: 5px;
+      }
+      .dock-vp-label {
+        max-width: 82px;
+      }
+      .dock-tools-label {
+        display: none;
+      }
+      .vp-grid {
+        grid-template-columns: 1fr;
+      }
+      .kbd-footer {
+        display: none;
+      }
+    }
+
+    @media (max-width: 400px) {
+      .nav-seg-btn span { display: none; }
+      .nav-seg-btn { padding: 8px 10px; }
+      .dock-vp-label { max-width: 68px; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-mark"></div>
+    <div id="loading-text" class="loader-title">Médiathèque de Vénissieux</div>
+    <div id="loading-sub" class="loader-sub">Dominique Perrault · Loading 3D &amp; WebXR...</div>
+  </div>
+
+  <!-- Full-Bleed WebGL / WebXR Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Floating Glass Pill HUD Overlay (Also WebXR DOM Overlay for Android AR) -->
+  <div id="ui-overlay">
+    <div id="ar-touch-surface"></div>
+
+    <!-- Top-Left Minimal Architectural Badge -->
+    <div class="top-left-badge hud-chrome">
+      <span id="status-dot" class="status-dot"></span>
+      <div class="title-stack">
+        <div class="title-main">Médiathèque de Vénissieux</div>
+        <div class="title-sub">Dominique Perrault · 2001</div>
+      </div>
+    </div>
+
+    <!-- Auto-Fading Feedback Toast -->
+    <div id="status-toast" class="hud-chrome" aria-live="polite"></div>
+
+    <!-- Top-Right Corner: Exit XR (when active) + Zen Hide/Show UI -->
+    <div class="top-right-actions">
+      <button id="btn-exit-xr" class="exit-xr-pill" title="Exit XR Session">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        Exit XR
+      </button>
+      <button id="btn-zen" class="icon-circle-btn" title="Hide / Show Controls (H)" aria-label="Toggle Clean Canvas">
+        <svg id="icon-zen-open" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/></svg>
+        <svg id="icon-zen-closed" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="display:none;"><path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/></svg>
+      </button>
+    </div>
+
+    <!-- Virtual Touch Walk Controls (Touch Walk Mode & 1:1 AR Walk Only) -->
+    <div id="touch-walk-hud" class="hud-chrome">
+      <div id="touch-joystick" class="joy-base" aria-label="Walk Joystick">
+        <div class="joy-ring"></div>
+        <div id="touch-joystick-puck" class="joy-puck"></div>
+        <span class="joy-tag">WALK</span>
+      </div>
+      <div id="touch-walk-pad" class="walk-pad" aria-label="Elevation and Turn">
+        <button id="btn-walk-up" class="walk-pad-btn" title="Ascend">↑</button>
+        <button id="btn-walk-down" class="walk-pad-btn" title="Descend">↓</button>
+        <button id="btn-walk-turn-l" class="walk-pad-btn" title="Turn Left 30°">↺</button>
+        <button id="btn-walk-turn-r" class="walk-pad-btn" title="Turn Right 30°">↻</button>
+      </div>
+    </div>
+
+    <!-- Bottom Center Floating Anchor: Contextual AR Pill + Popover Sheets + Pill Dock -->
+    <div class="dock-anchor hud-chrome">
+      <!-- Contextual AR Mini-Pill (Visible ONLY in AR 1:1 or AR Tabletop) -->
+      <div id="ar-mini-bar">
+        <span id="ar-scale-tag" class="ar-scale-tag">AR</span>
+        <button id="btn-ar-place" class="mini-btn primary">Place</button>
+        <button id="btn-ar-smaller" class="mini-btn" style="display:none;" aria-label="Smaller">−</button>
+        <button id="btn-ar-larger" class="mini-btn" style="display:none;" aria-label="Larger">+</button>
+        <button id="btn-ar-up" class="mini-btn" aria-label="Raise">↑</button>
+        <button id="btn-ar-down" class="mini-btn" aria-label="Lower">↓</button>
+        <button id="btn-ar-rot" class="mini-btn">45°</button>
+      </div>
+
+      <!-- Sheet 1: Curated Architectural Viewpoints -->
+      <section id="sheet-views" class="popover-sheet" aria-label="Viewpoints">
+        <div class="sheet-header">
+          <span class="sheet-title">Architectural Viewpoints</span>
+          <button class="sheet-close" data-close-sheet aria-label="Close">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="vp-group-label">Exterior &amp; Site</div>
+        <div id="vp-grid-ext" class="vp-grid"></div>
+        <div class="vp-group-label">Interior, Roof &amp; Tower</div>
+        <div id="vp-grid-int" class="vp-grid"></div>
+      </section>
+
+      <!-- Sheet 2: Spatial Modes (VR, 1:1 AR Walk, Tabletop AR) -->
+      <section id="sheet-xr" class="popover-sheet" aria-label="Spatial XR Modes">
+        <div class="sheet-header">
+          <span class="sheet-title">Spatial Modes · VR &amp; AR</span>
+          <button class="sheet-close" data-close-sheet aria-label="Close">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+        <div class="xr-list">
+          <button id="btn-xr-vr" class="xr-card">
+            <span class="xr-icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="7" width="20" height="10" rx="3"/><path d="M9 17c1-2 5-2 6 0"/><circle cx="8" cy="12" r="1.4"/><circle cx="16" cy="12" r="1.4"/></svg>
+            </span>
+            <span class="xr-copy">
+              <span class="xr-title">VR Walkthrough <span id="badge-vr" class="xr-badge">WebXR</span></span>
+              <span class="xr-desc">1:1 immersive headset mode with parabolic teleport, floor step-following &amp; floating VR HUD.</span>
+            </span>
+          </button>
+
+          <button id="btn-xr-ar-1to1" class="xr-card">
+            <span class="xr-icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22V8"/><path d="M5 12H2a10 10 0 0 0 20 0h-3"/><circle cx="12" cy="5" r="3"/></svg>
+            </span>
+            <span class="xr-copy">
+              <span class="xr-title">AR 1:1 Walk <span id="badge-ar-1to1" class="xr-badge">Life-Size</span></span>
+              <span class="xr-desc">Stand inside the full-scale library with passthrough AR &amp; virtual walk controls (Apple USDZ on iOS).</span>
+            </span>
+          </button>
+
+          <button id="btn-xr-ar-tabletop" class="xr-card">
+            <span class="xr-icon-box">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 8.5 12 14l10-5.5L12 3Z"/><path d="M2 14.5 12 20l10-5.5"/></svg>
+            </span>
+            <span class="xr-copy">
+              <span class="xr-title">AR Tabletop <span id="badge-ar-tt" class="xr-badge">1:200 Maquette</span></span>
+              <span class="xr-desc">Place the full plaza &amp; building on any table — drag to spin, pinch to scale, 2-finger pan.</span>
+            </span>
+          </button>
+        </div>
+
+        <a class="xr-footer-link" href="./ar.html">
+          <span>Dedicated iOS Quick Look &amp; Android Scene Viewer</span>
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M7 7h10v10"/></svg>
+        </a>
+      </section>
+
+      <!-- Sheet 3: Studio & Layers (Lighting Moods, Visual Style, Cutaway Layers) -->
+      <section id="sheet-studio" class="popover-sheet" aria-label="Studio Controls">
+        <div class="sheet-header">
+          <span class="sheet-title">Atmosphere &amp; Layers</span>
+          <button class="sheet-close" data-close-sheet aria-label="Close">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="studio-section">
+          <div class="studio-label"><span>Lighting Mood</span><span>F</span></div>
+          <div class="seg-row" role="group" aria-label="Lighting Mood">
+            <button class="seg-btn active" data-mood="day">Day</button>
+            <button class="seg-btn" data-mood="golden">Golden</button>
+            <button class="seg-btn" data-mood="dusk">Dusk Glow</button>
+          </div>
+        </div>
+
+        <div class="studio-section">
+          <div class="studio-label"><span>Visual Look</span><span>V</span></div>
+          <div class="seg-row" role="group" aria-label="Visual Look">
+            <button class="seg-btn active" data-style="editorial">Editorial</button>
+            <button class="seg-btn" data-style="pbr">Soft-PBR</button>
+            <button class="seg-btn" data-style="cad">CAD Paper</button>
+          </div>
+        </div>
+
+        <div class="studio-section">
+          <div class="studio-label"><span>Layer Cutaways</span><span>1 / 2 / 3</span></div>
+          <div class="layer-toggles">
+            <button id="toggle-roof" class="layer-chip on"><span class="dot"></span>Roof</button>
+            <button id="toggle-tower" class="layer-chip on"><span class="dot"></span>Tower</button>
+            <button id="toggle-site" class="layer-chip on"><span class="dot"></span>Site</button>
+          </div>
+        </div>
+
+        <div class="kbd-footer">WASD Move · Q/E Height · N Orbit/Walk · [ ] Views · H Zen</div>
+      </section>
+
+      <!-- Primary Compact Floating Glass Pill Dock -->
+      <nav class="pill-dock" aria-label="Viewer Controls">
+        <div class="nav-segmented" role="group" aria-label="Navigation Mode">
+          <button id="btn-nav-orbit" class="nav-seg-btn active" title="360° Orbit Mode (N)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="9" ry="3.8"/></svg>
+            <span>Orbit</span>
+          </button>
+          <button id="btn-nav-walk" class="nav-seg-btn" title="First-Person Walk Mode (N)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="1.8"/><path d="m10 21 1.5-6-2.5-2.5 2-4.5 3.5 1.5 2.5 3"/><path d="m14.5 15 2.5 6"/></svg>
+            <span>Walk</span>
+          </button>
+        </div>
+
+        <span class="dock-sep"></span>
+
+        <button id="btn-open-views" class="dock-btn" data-sheet="sheet-views" title="Viewpoints ([ / ])">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
+          <span id="dock-vp-label" class="dock-vp-label">Hero SE</span>
+        </button>
+
+        <button id="btn-open-xr" class="dock-btn xr-accent" data-sheet="sheet-xr" title="Launch VR, 1:1 AR or Tabletop AR">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+          <span>XR</span>
+        </button>
+
+        <button id="btn-open-studio" class="dock-btn" data-sheet="sheet-studio" title="Lighting, Visual Style &amp; Cutaway Layers">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="4" x2="20" y1="6" y2="6"/><circle cx="9" cy="6" r="2"/><line x1="4" x2="20" y1="12" y2="12"/><circle cx="16" cy="12" r="2"/><line x1="4" x2="20" y1="18" y2="18"/><circle cx="11" cy="18" r="2"/></svg>
+          <span class="dock-tools-label">Studio</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- Hidden Native Apple AR Quick Look Launchers (iOS / iPadOS / visionOS USDZ) -->
+    <a id="ios-ar-1to1" rel="ar" href="./assets/mediatheque_1to1.usdz#allowsContentScaling=0" style="display:none;" aria-hidden="true">
+      <img src="./assets/poster.png" alt="Médiathèque de Vénissieux 1:1 AR Quick Look" />
+    </a>
+    <a id="ios-ar-tabletop" rel="ar" href="./assets/mediatheque_tabletop.usdz#allowsContentScaling=1" style="display:none;" aria-hidden="true">
+      <img src="./assets/poster.png" alt="Médiathèque de Vénissieux 1:200 Tabletop AR Quick Look" />
+    </a>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+    import { XRControllerModelFactory } from 'three/addons/webxr/XRControllerModelFactory.js';
+
+    // =========================================================================
+    // 1. VERIFIED ARCHITECTURAL VIEWPOINTS (Exact Three.js Y-up Coordinates)
+    // =========================================================================
+    const VIEWPOINTS = [
+      // Exterior & Site
+      { id: 'hero_se',    group: 'ext', num: '01', short: 'Hero SE',       name: 'Hero SE Plaza',        floorPos: [ 34.20, 0.00,  31.50], eyePos: [ 34.20,  2.20,  31.50], yaw:  0.4626, pitch:  0.1316, orbitDist: 44.0 },
+      { id: 'hero_ne',    group: 'ext', num: '02', short: 'Avenue NE',     name: 'Avenue & Tram NE',     floorPos: [ 43.50, 0.00, -51.50], eyePos: [ 43.50,  3.60, -51.50], yaw:  2.4571, pitch:  0.0640, orbitDist: 64.0 },
+      { id: 'elev_east',  group: 'ext', num: '03', short: 'East Facade',   name: 'East Signage Facade',  floorPos: [ 66.00, 0.00,  -0.50], eyePos: [ 66.00,  5.20,  -0.50], yaw:  1.5708, pitch:  0.0768, orbitDist: 66.0 },
+      { id: 'aerial_sw',  group: 'ext', num: '04', short: 'Aerial SW',     name: 'Aerial Overview',      floorPos: [-64.00, 0.00,  56.00], eyePos: [-64.00, 40.00,  56.00], yaw: -0.8584, pitch: -0.3866, orbitDist: 92.0 },
+      // Interior, Roof & Tower
+      { id: 'gallery_e',  group: 'int', num: '05', short: 'East Gallery',  name: 'Perimeter Gallery',    floorPos: [ 24.45, 0.00,  24.80], eyePos: [ 24.45,  1.75,  24.80], yaw: -0.0129, pitch:  0.0187, orbitDist: 10.0 },
+      { id: 'entry_axis', group: 'int', num: '06', short: 'Central Nave',  name: 'Central Entrance Axis',floorPos: [ 22.00, 0.00,   0.00], eyePos: [ 22.00,  1.75,   0.00], yaw:  1.5708, pitch:  0.0200, orbitDist: 14.0 },
+      { id: 'auditorium', group: 'int', num: '07', short: 'Auditorium',    name: 'Oak Auditorium Hall',  floorPos: [  4.00, 0.00,   8.00], eyePos: [  4.00,  1.75,   8.00], yaw: -2.4390, pitch:  0.0450, orbitDist: 12.0 },
+      { id: 'rooftop',    group: 'int', num: '08', short: 'Skylights',     name: 'Rooftop Skylights',    floorPos: [ 18.00, 6.45,  22.00], eyePos: [ 18.00,  8.20,  22.00], yaw:  0.5340, pitch:  0.1100, orbitDist: 24.0 },
+      { id: 'tower_r1',   group: 'int', num: '09', short: 'Tower R+1',     name: 'Admin Tower R+1',      floorPos: [  4.00, 6.75,   2.80], eyePos: [  4.00,  8.45,   2.80], yaw: -1.0839, pitch: -0.0450, orbitDist:  9.0 }
+    ];
+
+    const URL_PARAMS = new URLSearchParams(window.location.search);
+    const IS_MOBILE = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+    const IS_COARSE_POINTER = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const FORCE_TOUCH_UI = URL_PARAMS.get('touch') === '1';
+    let hasDetectedTouch = IS_MOBILE || IS_COARSE_POINTER || FORCE_TOUCH_UI;
+
+    const IS_APPLE_AR = (() => {
+      const a = document.createElement('a');
+      const supportsQuickLook = !!(a.relList && typeof a.relList.supports === 'function' && a.relList.supports('ar'));
+      const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      return supportsQuickLook || isIOS;
+    })();
+
+    // =========================================================================
+    // 2. THREE.JS CORE SCENE, RENDERER, PMREM & LIGHTING PROFILES
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(56, window.innerWidth / window.innerHeight, 0.1, 1600);
+    camera.rotation.order = 'YXZ';
+
+    const rig = new THREE.Group();
+    rig.name = 'User_Camera_Rig';
+    rig.add(camera);
+    scene.add(rig);
+
+    const worldRoot = new THREE.Group();
+    worldRoot.name = 'World_Root';
+    scene.add(worldRoot);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_MOBILE ? 1.75 : 2));
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.shadowMap.enabled = !IS_MOBILE;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.xr.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    const studioEnvTex = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environment = studioEnvTex;
+    scene.environmentIntensity = 0.65;
+
+    // Atmospheric Sky Dome (Auto-hidden in WebXR AR & Monochrome CAD)
+    const skyUniforms = {
+      uTop:    { value: new THREE.Color('#4a7bb5') },
+      uMid:    { value: new THREE.Color('#9ec0e0') },
+      uHoriz:  { value: new THREE.Color('#e6eef5') },
+      uGround: { value: new THREE.Color('#c8d0d6') },
+      uSunDir: { value: new THREE.Vector3(0.55, 0.58, 0.60).normalize() },
+      uSunCol: { value: new THREE.Color('#fff5e0') },
+      uGlow:   { value: 0.35 }
+    };
+    const skyDome = new THREE.Mesh(
+      new THREE.SphereGeometry(950, 32, 20),
+      new THREE.ShaderMaterial({
+        side: THREE.BackSide,
+        depthWrite: false,
+        fog: false,
+        uniforms: skyUniforms,
+        vertexShader: /* glsl */`
+          varying vec3 vDir;
+          void main() {
+            vDir = normalize(position);
+            vec4 mv = modelViewMatrix * vec4(position, 1.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */`
+          uniform vec3 uTop, uMid, uHoriz, uGround, uSunDir, uSunCol;
+          uniform float uGlow;
+          varying vec3 vDir;
+          void main() {
+            vec3 d = normalize(vDir);
+            float h = clamp(d.y, 0.0, 1.0);
+            vec3 col = mix(uHoriz, uMid, smoothstep(0.0, 0.24, h));
+            col = mix(col, uTop, smoothstep(0.20, 0.85, h));
+            if (d.y < 0.0) {
+              col = mix(uHoriz, uGround, smoothstep(0.0, -0.18, d.y));
+            }
+            float sunDot = max(dot(d, normalize(uSunDir)), 0.0);
+            col += uSunCol * (pow(sunDot, 16.0) * 0.26 + pow(sunDot, 160.0) * 0.65) * uGlow;
+            gl_FragColor = vec4(col, 1.0);
+            #include <colorspace_fragment>
+          }
+        `
+      })
+    );
+    skyDome.frustumCulled = false;
+    skyDome.renderOrder = -1000;
+    skyDome.raycast = () => {};
+    scene.add(skyDome);
+
+    // Lights
+    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x8d887e, 0.85);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff6e5, 2.35);
+    sunLight.position.set(55, 68, 48);
+    sunLight.castShadow = !IS_MOBILE;
+    sunLight.shadow.mapSize.set(2048, 2048);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 260;
+    const sExt = 96;
+    sunLight.shadow.camera.left = -sExt;
+    sunLight.shadow.camera.right = sExt;
+    sunLight.shadow.camera.top = sExt;
+    sunLight.shadow.camera.bottom = -sExt;
+    sunLight.shadow.bias = -0.0004;
+    sunLight.shadow.normalBias = 0.03;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0xb8d4f0, 0.45);
+    fillLight.position.set(-48, 32, -52);
+    scene.add(fillLight);
+
+    // Interior warm lantern lights (attached to worldRoot so they follow AR scale & placement!)
+    const interiorLightsGroup = new THREE.Group();
+    interiorLightsGroup.name = 'Interior_Lantern_Lights';
+    worldRoot.add(interiorLightsGroup);
+
+    const intLightSpecs = [
+      { pos: [ 18, 4.2,   0], color: 0xffd7a3, dist: 38, base: 14 },
+      { pos: [  0, 4.4, -16], color: 0xffd9aa, dist: 42, base: 16 },
+      { pos: [ -6, 4.4,  16], color: 0xffd6a0, dist: 42, base: 16 },
+      { pos: [ 24, 4.0,  16], color: 0xffcc88, dist: 28, base: 10 },
+      { pos: [  6, 9.8,   0], color: 0xdeeeff, dist: 34, base: 10 },
+      { pos: [  6, 13.4,  0], color: 0xdeeeff, dist: 34, base: 10 }
+    ];
+    const interiorPointLights = intLightSpecs.map((spec) => {
+      const l = new THREE.PointLight(spec.color, spec.base, spec.dist, 1.7);
+      l.position.set(spec.pos[0], spec.pos[1], spec.pos[2]);
+      interiorLightsGroup.add(l);
+      return { light: l, base: spec.base };
+    });
+
+    const MOOD_PROFILES = {
+      day: {
+        label: 'Daylight',
+        skyTop: '#4a7bb5', skyMid: '#9ec0e0', skyHoriz: '#e6eef5', skyGround: '#c8d0d6',
+        sunCol: '#fff6e5', sunPos: [55, 68, 48], sunInt: 2.35, sunGlow: 0.35,
+        hemiSky: 0xdbeafe, hemiGnd: 0x8d887e, hemiInt: 0.85, fillInt: 0.45,
+        envInt: 0.65, exposure: 1.05, fogCol: '#dce6f0', fogDensity: 0.0018,
+        intMult: 0.65, emWarm: 1.8, emOffice: 1.5
+      },
+      golden: {
+        label: 'Golden Hour',
+        skyTop: '#2a436e', skyMid: '#9a7178', skyHoriz: '#f5b884', skyGround: '#9b8170',
+        sunCol: '#ffbc75', sunPos: [82, 22, 54], sunInt: 2.55, sunGlow: 0.88,
+        hemiSky: 0xfde2c0, hemiGnd: 0x5c4f48, hemiInt: 0.68, fillInt: 0.38,
+        envInt: 0.56, exposure: 1.04, fogCol: '#e4b895', fogDensity: 0.0022,
+        intMult: 1.35, emWarm: 3.4, emOffice: 2.3
+      },
+      dusk: {
+        label: 'Dusk Glow',
+        skyTop: '#081124', skyMid: '#182b4d', skyHoriz: '#3e5273', skyGround: '#1a202c',
+        sunCol: '#7ea2d8', sunPos: [-60, 26, -45], sunInt: 0.58, sunGlow: 0.25,
+        hemiSky: 0x5878a8, hemiGnd: 0x1e222b, hemiInt: 0.45, fillInt: 0.25,
+        envInt: 0.34, exposure: 1.12, fogCol: '#1b263b', fogDensity: 0.0024,
+        intMult: 2.85, emWarm: 6.2, emOffice: 4.0
+      }
+    };
+
+    // =========================================================================
+    // 3. STATE & DOM REFERENCES
+    // =========================================================================
+    let modelLoaded = false;
+    let currentViewIdx = 0;
+    let navMode = 'orbit';            // 'orbit' | 'walk'
+    let activeXRMode = 'none';        // 'none' | 'vr' | 'ar-1to1' | 'ar-tabletop'
+    let currentMood = URL_PARAMS.get('mood') && MOOD_PROFILES[URL_PARAMS.get('mood')] ? URL_PARAMS.get('mood') : 'day';
+    let currentStyle = ['editorial', 'pbr', 'cad'].includes(URL_PARAMS.get('style')) ? URL_PARAMS.get('style') : 'editorial';
+    let roofVisible = true;
+    let towerVisible = true;
+    let siteVisible = true;
+    let zenMode = false;
+    let openSheetId = null;
+
+    // Semantic scene groups populated on GLB load
+    let roofGroup = null;
+    let towerGroup = null;
+    let siteGroup = null;
+    let horizonGroup = null;
+    const warmLightMats = [];
+    const officeLightMats = [];
+    const walkableMeshes = [];
+    const vrCollisionMeshes = [];
+
+    // Computed model extents (excluding 1300m horizon skirt!)
+    const fullSiteCenter = new THREE.Vector3(0, 0, 0);
+    let fullSiteMaxSpan = 170.0;
+    const buildingCenter = new THREE.Vector3(0, 0, 0);
+    let buildingMaxSpan = 64.0;
+
+    // Camera Orbit & Walk State
+    let yaw = VIEWPOINTS[0].yaw;
+    let pitch = VIEWPOINTS[0].pitch;
+    let orbitRadius = VIEWPOINTS[0].orbitDist;
+    const orbitTarget = new THREE.Vector3(0, 4.5, 0);
+    const camTransition = {
+      active: false,
+      startTime: 0,
+      duration: 620,
+      startPos: new THREE.Vector3(),
+      endPos: new THREE.Vector3(),
+      startYaw: 0,
+      endYaw: 0,
+      startPitch: 0,
+      endPitch: 0,
+      endOrbitDist: 40
+    };
+
+    // AR Tabletop State
+    let tabletopScale = 0.0045;
+    let tabletopYaw = -0.52;
+    const tabletopAnchor = new THREE.Vector3(0, -0.2, -0.9);
+    let hasViewerPose = false;
+    const lastViewerPos = new THREE.Vector3();
+    const lastViewerQuat = new THREE.Quaternion();
+
+    // DOM elements
+    const uiOverlay = document.getElementById('ui-overlay');
+    const arTouchSurface = document.getElementById('ar-touch-surface');
+    const loadingScreen = document.getElementById('loading-screen');
+    const loadingText = document.getElementById('loading-text');
+    const loadingSub = document.getElementById('loading-sub');
+    const statusDot = document.getElementById('status-dot');
+    const statusToast = document.getElementById('status-toast');
+    const btnZen = document.getElementById('btn-zen');
+    const iconZenOpen = document.getElementById('icon-zen-open');
+    const iconZenClosed = document.getElementById('icon-zen-closed');
+    const btnExitXR = document.getElementById('btn-exit-xr');
+    const btnNavOrbit = document.getElementById('btn-nav-orbit');
+    const btnNavWalk = document.getElementById('btn-nav-walk');
+    const dockVpLabel = document.getElementById('dock-vp-label');
+    const arMiniBar = document.getElementById('ar-mini-bar');
+    const arScaleTag = document.getElementById('ar-scale-tag');
+    const touchWalkHud = document.getElementById('touch-walk-hud');
+    const touchJoystickEl = document.getElementById('touch-joystick');
+    const touchJoystickPuck = document.getElementById('touch-joystick-puck');
+    const iosAr1to1Link = document.getElementById('ios-ar-1to1');
+    const iosArTabletopLink = document.getElementById('ios-ar-tabletop');
+
+    // Subtle toast helper (auto-fades after 2.4s so canvas stays calm)
+    let toastTimer = null;
+    function showToast(msg, ms = 2400) {
+      statusToast.textContent = msg;
+      statusToast.classList.add('visible');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        statusToast.classList.remove('visible');
+      }, ms);
+    }
+
+    // Minimal acoustic tactile click
+    let audioCtx = null;
+    function playClick() {
+      try {
+        if (!audioCtx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (!AC) return;
+          audioCtx = new AC();
+        }
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const t = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(240, t);
+        osc.frequency.exponentialRampToValueAtTime(90, t + 0.022);
+        g.gain.setValueAtTime(0.035, t);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + 0.025);
+        osc.connect(g);
+        g.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 0.026);
+      } catch (_) {}
+    }
+
+    // =========================================================================
+    // 4. SHEET / POPOVER CONTROLLER (ONLY ONE SHEET OPEN AT A TIME)
+    // =========================================================================
+    const sheetTriggerBtns = document.querySelectorAll('.dock-btn[data-sheet]');
+    const allSheets = document.querySelectorAll('.popover-sheet');
+
+    function setOpenSheet(id) {
+      openSheetId = (openSheetId === id) ? null : id;
+      allSheets.forEach((s) => s.classList.toggle('open', s.id === openSheetId));
+      sheetTriggerBtns.forEach((b) => b.classList.toggle('open', b.dataset.sheet === openSheetId));
+    }
+
+    function closeAllSheets() {
+      if (!openSheetId) return;
+      openSheetId = null;
+      allSheets.forEach((s) => s.classList.remove('open'));
+      sheetTriggerBtns.forEach((b) => b.classList.remove('open'));
+    }
+
+    sheetTriggerBtns.forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        setOpenSheet(btn.dataset.sheet);
+      });
+    });
+
+    document.querySelectorAll('[data-close-sheet]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        closeAllSheets();
+      });
+    });
+
+    // Clicking canvas softly dismisses any open sheet
+    renderer.domElement.addEventListener('pointerdown', () => {
+      if (openSheetId) closeAllSheets();
+    });
+
+    // Zen Toggle
+    function setZenMode(enabled) {
+      zenMode = enabled;
+      if (enabled) closeAllSheets();
+      uiOverlay.classList.toggle('zen-hidden', enabled);
+      btnZen.classList.toggle('active', enabled);
+      iconZenOpen.style.display = enabled ? 'none' : 'block';
+      iconZenClosed.style.display = enabled ? 'block' : 'none';
+    }
+    btnZen.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playClick();
+      setZenMode(!zenMode);
+    });
+
+    // =========================================================================
+    // 5. PROCEDURAL PERFORATED ALUMINUM TEXTURE + VISUAL STYLES & MOODS
+    // =========================================================================
+    function createPerforatedAlphaTexture() {
+      const size = 64;
+      const c = document.createElement('canvas');
+      c.width = size;
+      c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#e8e8e8';
+      ctx.fillRect(0, 0, size, size);
+      // Staggered architectural micro-perforations
+      ctx.fillStyle = '#484848';
+      const step = 16;
+      for (let y = 0; y < size; y += step) {
+        const offset = ((y / step) % 2) * (step * 0.5);
+        for (let x = 0; x < size; x += step) {
+          ctx.beginPath();
+          ctx.arc((x + offset + 4) % size, y + 6, 4.2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(14, 14);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const whisperInkMat = new THREE.LineBasicMaterial({
+      color: 0x161920,
+      transparent: true,
+      opacity: 0.22,
+      depthTest: true,
+      depthWrite: false
+    });
+    const whisperInkSiteMat = new THREE.LineBasicMaterial({
+      color: 0x262a33,
+      transparent: true,
+      opacity: 0.11,
+      depthTest: true,
+      depthWrite: false
+    });
+    const cadEdgeMat = new THREE.LineBasicMaterial({
+      color: 0x18181b,
+      transparent: true,
+      opacity: 0.78,
+      depthTest: true,
+      depthWrite: false
+    });
+    const cadPaperMat = new THREE.MeshStandardMaterial({
+      color: 0xf4f3ef,
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1
+    });
+    const cadGlassMat = new THREE.MeshStandardMaterial({
+      color: 0xdbe7ef,
+      roughness: 0.3,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.24,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    });
+
+    let edgesBuilt = false;
+    function ensureStyleOverlaysBuilt() {
+      if (edgesBuilt || !modelLoaded) return;
+      edgesBuilt = true;
+      const skipEdge = /canop|tree|foliage|horizon|lamp|glow|tube|glass/i;
+      worldRoot.traverse((child) => {
+        if (!child.isMesh || child.userData.isHelper) return;
+        if (!child.userData.origMaterial) child.userData.origMaterial = child.material;
+        const name = child.name || '';
+        const isGlass = /glass/i.test(name) || (child.material && !Array.isArray(child.material) && child.material.transparent && child.material.opacity < 0.55);
+        child.userData.cadMaterial = isGlass ? cadGlassMat : cadPaperMat;
+
+        if (!skipEdge.test(name) && child.geometry) {
+          const isSite = isDescendantOf(child, siteGroup);
+          const geo = new THREE.EdgesGeometry(child.geometry, isSite ? 34 : 28);
+          const wLines = new THREE.LineSegments(geo, isSite ? whisperInkSiteMat : whisperInkMat);
+          wLines.userData.isHelper = true;
+          wLines.raycast = () => {};
+          wLines.visible = false;
+          child.add(wLines);
+          child.userData.whisperLines = wLines;
+
+          const cLines = new THREE.LineSegments(geo, cadEdgeMat);
+          cLines.userData.isHelper = true;
+          cLines.raycast = () => {};
+          cLines.visible = false;
+          child.add(cLines);
+          child.userData.cadLines = cLines;
+        }
+      });
+    }
+
+    function applyBackgroundAndFog() {
+      const isAR = renderer.xr.isPresenting && (activeXRMode === 'ar-1to1' || activeXRMode === 'ar-tabletop');
+      if (isAR) {
+        skyDome.visible = false;
+        scene.background = null;
+        scene.fog = null;
+        return;
+      }
+      if (currentStyle === 'cad') {
+        skyDome.visible = false;
+        scene.background = new THREE.Color('#f4f3ef');
+        scene.fog = new THREE.FogExp2(0xf4f3ef, 0.0022);
+        return;
+      }
+      const p = MOOD_PROFILES[currentMood] || MOOD_PROFILES.day;
+      skyDome.visible = true;
+      scene.background = new THREE.Color(p.fogCol);
+      scene.fog = new THREE.FogExp2(p.fogCol, p.fogDensity);
+    }
+
+    function applyLightingMood(moodKey, silent = false) {
+      if (!MOOD_PROFILES[moodKey]) return;
+      currentMood = moodKey;
+      const p = MOOD_PROFILES[moodKey];
+      const isAR = renderer.xr.isPresenting && (activeXRMode === 'ar-1to1' || activeXRMode === 'ar-tabletop');
+
+      skyUniforms.uTop.value.set(p.skyTop);
+      skyUniforms.uMid.value.set(p.skyMid);
+      skyUniforms.uHoriz.value.set(p.skyHoriz);
+      skyUniforms.uGround.value.set(p.skyGround);
+      skyUniforms.uSunCol.value.set(p.sunCol);
+      skyUniforms.uSunDir.value.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]).normalize();
+      skyUniforms.uGlow.value = p.sunGlow;
+
+      sunLight.color.set(p.sunCol);
+      sunLight.position.set(p.sunPos[0], p.sunPos[1], p.sunPos[2]);
+      sunLight.intensity = isAR ? Math.min(1.85, p.sunInt * 0.82) : p.sunInt;
+      hemiLight.color.setHex(p.hemiSky);
+      hemiLight.groundColor.setHex(p.hemiGnd);
+      hemiLight.intensity = isAR ? 0.92 : p.hemiInt;
+      fillLight.intensity = p.fillInt;
+      scene.environmentIntensity = isAR ? 0.55 : p.envInt;
+      renderer.toneMappingExposure = isAR ? 0.92 : p.exposure;
+
+      const scaleFactor = activeXRMode === 'ar-tabletop' ? 0.12 : 1.0;
+      interiorPointLights.forEach((entry) => {
+        entry.light.intensity = entry.base * p.intMult * scaleFactor;
+      });
+      warmLightMats.forEach((m) => { m.emissiveIntensity = p.emWarm; });
+      officeLightMats.forEach((m) => { m.emissiveIntensity = p.emOffice; });
+
+      applyBackgroundAndFog();
+
+      document.querySelectorAll('[data-mood]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.mood === moodKey);
+      });
+      updateVRHudCanvas();
+      if (!silent) showToast(`Lighting · ${p.label}`);
+    }
+
+    function applyVisualStyle(styleKey, silent = false) {
+      if (!['editorial', 'pbr', 'cad'].includes(styleKey)) return;
+      currentStyle = styleKey;
+      ensureStyleOverlaysBuilt();
+
+      if (modelLoaded) {
+        worldRoot.traverse((child) => {
+          if (!child.isMesh || child.userData.isHelper) return;
+          child.material = (styleKey === 'cad' && child.userData.cadMaterial)
+            ? child.userData.cadMaterial
+            : child.userData.origMaterial;
+          if (child.userData.whisperLines) child.userData.whisperLines.visible = (styleKey === 'editorial');
+          if (child.userData.cadLines) child.userData.cadLines.visible = (styleKey === 'cad');
+        });
+      }
+
+      applyBackgroundAndFog();
+      document.querySelectorAll('[data-style]').forEach((b) => {
+        b.classList.toggle('active', b.dataset.style === styleKey);
+      });
+      updateVRHudCanvas();
+      const labels = { editorial: 'Editorial Whisper-Ink', pbr: 'Soft-PBR', cad: 'Monochrome CAD Paper' };
+      if (!silent) showToast(`Style · ${labels[styleKey]}`);
+    }
+
+    // Layer Cutaways
+    function syncLayerVisibility() {
+      const isAR = (activeXRMode === 'ar-1to1' || activeXRMode === 'ar-tabletop');
+      if (roofGroup) roofGroup.visible = roofVisible;
+      if (towerGroup) towerGroup.visible = towerVisible;
+      if (siteGroup) siteGroup.visible = siteVisible;
+      // Horizon 1300m skirt only shown in ground 3D/VR when site context is ON
+      if (horizonGroup) horizonGroup.visible = siteVisible && !isAR;
+
+      document.getElementById('toggle-roof').classList.toggle('on', roofVisible);
+      document.getElementById('toggle-tower').classList.toggle('on', towerVisible);
+      document.getElementById('toggle-site').classList.toggle('on', siteVisible);
+      updateVRHudCanvas();
+    }
+
+    document.querySelectorAll('[data-mood]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        applyLightingMood(btn.dataset.mood);
+      });
+    });
+
+    document.querySelectorAll('[data-style]').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        applyVisualStyle(btn.dataset.style);
+      });
+    });
+
+    document.getElementById('toggle-roof').addEventListener('click', (e) => {
+      e.stopPropagation();
+      playClick();
+      roofVisible = !roofVisible;
+      syncLayerVisibility();
+      showToast(roofVisible ? 'Roof Deck · Visible' : 'Roof Cutaway · Open Plan');
+    });
+
+    document.getElementById('toggle-tower').addEventListener('click', (e) => {
+      e.stopPropagation();
+      playClick();
+      towerVisible = !towerVisible;
+      syncLayerVisibility();
+      showToast(towerVisible ? 'Admin Tower · Visible' : 'Admin Tower · Hidden');
+    });
+
+    document.getElementById('toggle-site').addEventListener('click', (e) => {
+      e.stopPropagation();
+      playClick();
+      siteVisible = !siteVisible;
+      syncLayerVisibility();
+      if (activeXRMode === 'ar-tabletop' && renderer.xr.isPresenting) {
+        tabletopScale = computeFitTabletopScale(0.85);
+        applyTabletopTransform();
+      }
+      showToast(siteVisible ? 'Site & Plaza · Visible' : 'Building Isolated');
+    });
+
+    // =========================================================================
+    // 6. VIEWPOINT SHEET POPULATION & CAMERA RIG TRANSITIONS
+    // =========================================================================
+    const vpGridExt = document.getElementById('vp-grid-ext');
+    const vpGridInt = document.getElementById('vp-grid-int');
+
+    VIEWPOINTS.forEach((vp, idx) => {
+      const btn = document.createElement('button');
+      btn.className = 'vp-item' + (idx === 0 ? ' active' : '');
+      btn.dataset.idx = String(idx);
+      btn.innerHTML = `<span class="vp-num">${vp.num}</span><span class="vp-name">${vp.name}</span>`;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        playClick();
+        goToViewpoint(idx, true);
+        closeAllSheets();
+      });
+      (vp.group === 'ext' ? vpGridExt : vpGridInt).appendChild(btn);
+    });
+
+    function getForwardFromAngles(yVal, pVal) {
+      return new THREE.Vector3(0, 0, -1).applyEuler(new THREE.Euler(pVal, yVal, 0, 'YXZ')).normalize();
+    }
+
+    function syncOrbitFromRig(dist = orbitRadius) {
+      orbitRadius = THREE.MathUtils.clamp(dist, 1.2, 260.0);
+      const fwd = getForwardFromAngles(yaw, pitch);
+      orbitTarget.copy(rig.position).addScaledVector(fwd, orbitRadius);
+    }
+
+    function applyOrbitToRig() {
+      const fwd = getForwardFromAngles(yaw, pitch);
+      rig.position.copy(orbitTarget).addScaledVector(fwd, -orbitRadius);
+      camera.rotation.set(pitch, yaw, 0);
+    }
+
+    function shortestAngleDelta(from, to) {
+      let d = (to - from) % (Math.PI * 2);
+      if (d > Math.PI) d -= Math.PI * 2;
+      if (d < -Math.PI) d += Math.PI * 2;
+      return d;
+    }
+
+    function updateViewpointUI(idx) {
+      currentViewIdx = idx;
+      const vp = VIEWPOINTS[idx];
+      dockVpLabel.textContent = vp.short;
+      document.querySelectorAll('.vp-item').forEach((el) => {
+        el.classList.toggle('active', Number(el.dataset.idx) === idx);
+      });
+      updateVRHudCanvas();
+    }
+
+    function placeVRRigAtFloorPose(floorPos, targetYaw) {
+      const xrCam = renderer.xr.getCamera();
+      const headLocalPos = xrCam.position.clone();
+      const headLocalFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(xrCam.quaternion);
+      const headLocalYaw = Math.atan2(-headLocalFwd.x, -headLocalFwd.z);
+      const desiredRigYaw = targetYaw - headLocalYaw;
+      rig.rotation.set(0, desiredRigYaw, 0);
+      const rotOff = new THREE.Vector3(headLocalPos.x, 0, headLocalPos.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), desiredRigYaw);
+      rig.position.set(floorPos[0] - rotOff.x, floorPos[1], floorPos[2] - rotOff.z);
+      rig.updateMatrixWorld(true);
+    }
+
+    function goToViewpoint(idx, animate = true) {
+      const clamped = ((idx % VIEWPOINTS.length) + VIEWPOINTS.length) % VIEWPOINTS.length;
+      const vp = VIEWPOINTS[clamped];
+      updateViewpointUI(clamped);
+
+      const session = renderer.xr.getSession();
+      if (session) {
+        if (activeXRMode === 'vr') {
+          placeVRRigAtFloorPose(vp.floorPos, vp.yaw);
+          positionVRHudInFrontOfUser(true);
+        } else if (activeXRMode === 'ar-1to1') {
+          anchor1to1ARViewpoint(vp);
+        } else if (activeXRMode === 'ar-tabletop') {
+          showToast(`Tabletop · ${vp.name}`);
+        }
+        return;
+      }
+
+      worldRoot.position.set(0, 0, 0);
+      worldRoot.rotation.set(0, 0, 0);
+      worldRoot.scale.set(1, 1, 1);
+      rig.rotation.set(0, 0, 0);
+      camera.position.set(0, 0, 0);
+
+      if (!animate) {
+        camTransition.active = false;
+        rig.position.set(vp.eyePos[0], vp.eyePos[1], vp.eyePos[2]);
+        yaw = vp.yaw;
+        pitch = vp.pitch;
+        camera.rotation.set(pitch, yaw, 0);
+        syncOrbitFromRig(vp.orbitDist);
+        return;
+      }
+
+      camTransition.active = true;
+      camTransition.startTime = performance.now();
+      camTransition.duration = 620;
+      camTransition.startPos.copy(rig.position);
+      camTransition.endPos.set(vp.eyePos[0], vp.eyePos[1], vp.eyePos[2]);
+      camTransition.startYaw = yaw;
+      camTransition.endYaw = yaw + shortestAngleDelta(yaw, vp.yaw);
+      camTransition.startPitch = pitch;
+      camTransition.endPitch = vp.pitch;
+      camTransition.endOrbitDist = vp.orbitDist;
+    }
+
+    // =========================================================================
+    // 7. ORBIT <-> WALK SWITCH + TOUCH VIRTUAL WALK HUD VISIBILITY
+    // =========================================================================
+    function syncContextualHUD() {
+      btnNavOrbit.classList.toggle('active', navMode === 'orbit');
+      btnNavWalk.classList.toggle('active', navMode === 'walk');
+
+      const showTouchWalk =
+        (activeXRMode === 'none' && navMode === 'walk' && hasDetectedTouch) ||
+        (activeXRMode === 'ar-1to1');
+      touchWalkHud.classList.toggle('visible', showTouchWalk);
+
+      const isAR = (activeXRMode === 'ar-1to1' || activeXRMode === 'ar-tabletop');
+      arMiniBar.classList.toggle('visible', isAR);
+      arTouchSurface.classList.toggle('active', activeXRMode === 'ar-tabletop');
+
+      document.getElementById('btn-ar-smaller').style.display = activeXRMode === 'ar-tabletop' ? 'inline-flex' : 'none';
+      document.getElementById('btn-ar-larger').style.display = activeXRMode === 'ar-tabletop' ? 'inline-flex' : 'none';
+      document.getElementById('btn-ar-place').textContent = activeXRMode === 'ar-tabletop' ? 'Place' : 'Re-Anchor';
+
+      document.getElementById('btn-xr-vr').classList.toggle('active', activeXRMode === 'vr');
+      document.getElementById('btn-xr-ar-1to1').classList.toggle('active', activeXRMode === 'ar-1to1');
+      document.getElementById('btn-xr-ar-tabletop').classList.toggle('active', activeXRMode === 'ar-tabletop');
+    }
+
+    function setNavMode(mode, announce = true) {
+      navMode = (mode === 'walk') ? 'walk' : 'orbit';
+      if (navMode === 'orbit') {
+        syncOrbitFromRig(THREE.MathUtils.clamp(orbitRadius, 3.0, 95.0));
+      }
+      syncContextualHUD();
+      if (announce) {
+        showToast(navMode === 'walk'
+          ? (hasDetectedTouch ? 'Walk Mode · Left Stick Move · Right Drag Look' : 'Walk Mode · WASD Move · Drag Look')
+          : 'Orbit Mode · Drag Orbit · Pinch / Scroll Zoom');
+      }
+    }
+
+    btnNavOrbit.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playClick();
+      setNavMode('orbit');
+    });
+    btnNavWalk.addEventListener('click', (e) => {
+      e.stopPropagation();
+      playClick();
+      setNavMode('walk');
+    });
+
+    // =========================================================================
+    // 8. DESKTOP KEYBOARD / MOUSE + MOBILE MULTI-TOUCH + DUAL-THUMB WALK HUD
+    // =========================================================================
+    const moveKeys = { fwd: false, back: false, left: false, right: false, up: false, down: false, sprint: false };
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+      if (e.code === 'KeyH' || e.code === 'KeyZ') { playClick(); setZenMode(!zenMode); return; }
+      if (e.code === 'KeyN' && activeXRMode === 'none') { playClick(); setNavMode(navMode === 'orbit' ? 'walk' : 'orbit'); return; }
+      if (e.code === 'KeyF') {
+        playClick();
+        const order = ['day', 'golden', 'dusk'];
+        applyLightingMood(order[(order.indexOf(currentMood) + 1) % order.length]);
+        return;
+      }
+      if (e.code === 'KeyV') {
+        playClick();
+        const order = ['editorial', 'pbr', 'cad'];
+        applyVisualStyle(order[(order.indexOf(currentStyle) + 1) % order.length]);
+        return;
+      }
+      if (e.code === 'BracketLeft') { playClick(); goToViewpoint(currentViewIdx - 1, true); return; }
+      if (e.code === 'BracketRight') { playClick(); goToViewpoint(currentViewIdx + 1, true); return; }
+      if (e.code === 'Digit1') { playClick(); roofVisible = !roofVisible; syncLayerVisibility(); showToast(roofVisible ? 'Roof · ON' : 'Roof · Cutaway'); return; }
+      if (e.code === 'Digit2') { playClick(); towerVisible = !towerVisible; syncLayerVisibility(); showToast(towerVisible ? 'Tower · ON' : 'Tower · OFF'); return; }
+      if (e.code === 'Digit3') { playClick(); siteVisible = !siteVisible; syncLayerVisibility(); showToast(siteVisible ? 'Site · ON' : 'Site · Isolated'); return; }
+      if (e.code === 'Escape') { closeAllSheets(); return; }
+
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp':    moveKeys.fwd = true; break;
+        case 'KeyS': case 'ArrowDown':  moveKeys.back = true; break;
+        case 'KeyA': case 'ArrowLeft':  moveKeys.left = true; break;
+        case 'KeyD': case 'ArrowRight': moveKeys.right = true; break;
+        case 'KeyE': case 'Space':      moveKeys.up = true; break;
+        case 'KeyQ': case 'KeyC':       moveKeys.down = true; break;
+        case 'ShiftLeft': case 'ShiftRight': moveKeys.sprint = true; break;
+      }
+    });
+
+    window.addEventListener('keyup', (e) => {
+      switch (e.code) {
+        case 'KeyW': case 'ArrowUp':    moveKeys.fwd = false; break;
+        case 'KeyS': case 'ArrowDown':  moveKeys.back = false; break;
+        case 'KeyA': case 'ArrowLeft':  moveKeys.left = false; break;
+        case 'KeyD': case 'ArrowRight': moveKeys.right = false; break;
+        case 'KeyE': case 'Space':      moveKeys.up = false; break;
+        case 'KeyQ': case 'KeyC':       moveKeys.down = false; break;
+        case 'ShiftLeft': case 'ShiftRight': moveKeys.sprint = false; break;
+      }
+    });
+
+    function getCameraBasis() {
+      const euler = new THREE.Euler(pitch, yaw, 0, 'YXZ');
+      return {
+        forward: new THREE.Vector3(0, 0, -1).applyEuler(euler).normalize(),
+        right: new THREE.Vector3(1, 0, 0).applyEuler(euler).normalize(),
+        up: new THREE.Vector3(0, 1, 0).applyEuler(euler).normalize()
+      };
+    }
+
+    function clampPitch(p) {
+      return THREE.MathUtils.clamp(p, -Math.PI / 2 + 0.04, Math.PI / 2 - 0.04);
+    }
+
+    // Desktop Mouse
+    const canvasEl = renderer.domElement;
+    let isMouseDown = false;
+    let mouseButton = 0;
+    let prevMouseX = 0;
+    let prevMouseY = 0;
+
+    canvasEl.addEventListener('contextmenu', (e) => e.preventDefault());
+    canvasEl.addEventListener('mousedown', (e) => {
+      if (renderer.xr.isPresenting) return;
+      isMouseDown = true;
+      mouseButton = e.button;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+      camTransition.active = false;
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isMouseDown || renderer.xr.isPresenting) return;
+      const dx = e.clientX - prevMouseX;
+      const dy = e.clientY - prevMouseY;
+      prevMouseX = e.clientX;
+      prevMouseY = e.clientY;
+
+      if (mouseButton === 2 || mouseButton === 1 || e.shiftKey) {
+        const { right, up } = getCameraBasis();
+        if (navMode === 'orbit') {
+          const panSpeed = Math.max(0.008, orbitRadius * 0.0014);
+          orbitTarget.addScaledVector(right, -dx * panSpeed);
+          orbitTarget.addScaledVector(up, dy * panSpeed);
+          applyOrbitToRig();
+        } else {
+          rig.position.addScaledVector(right, -dx * 0.015);
+          rig.position.addScaledVector(up, dy * 0.015);
+          syncOrbitFromRig();
+        }
+      } else {
+        if (navMode === 'orbit') {
+          yaw -= dx * 0.0048;
+          pitch = clampPitch(pitch - dy * 0.0048);
+          applyOrbitToRig();
+        } else {
+          yaw -= dx * 0.0034;
+          pitch = clampPitch(pitch - dy * 0.0034);
+          camera.rotation.set(pitch, yaw, 0);
+          syncOrbitFromRig();
+        }
+      }
+    });
+
+    window.addEventListener('mouseup', () => { isMouseDown = false; });
+
+    canvasEl.addEventListener('wheel', (e) => {
+      if (renderer.xr.isPresenting) return;
+      e.preventDefault();
+      camTransition.active = false;
+      if (navMode === 'orbit') {
+        const factor = Math.exp(e.deltaY * 0.0011);
+        orbitRadius = THREE.MathUtils.clamp(orbitRadius * factor, 1.2, 260.0);
+        applyOrbitToRig();
+      } else {
+        const { forward } = getCameraBasis();
+        rig.position.addScaledVector(forward, -e.deltaY * 0.008);
+        syncOrbitFromRig();
+      }
+    }, { passive: false });
+
+    // Dual-Thumb Virtual Joystick + Elevation/Turn Pad
+    let joyTouchId = null;
+    let joyMouseActive = false;
+    let joyVecX = 0;
+    let joyVecY = 0;
+    let walkElevDir = 0;
+
+    function updateJoystickXY(cxIn, cyIn) {
+      const rect = touchJoystickEl.getBoundingClientRect();
+      const cx = rect.left + rect.width * 0.5;
+      const cy = rect.top + rect.height * 0.5;
+      const maxR = Math.max(24, rect.width * 0.36);
+      let dx = cxIn - cx;
+      let dy = cyIn - cy;
+      const dist = Math.hypot(dx, dy);
+      if (dist > maxR) { dx = (dx / dist) * maxR; dy = (dy / dist) * maxR; }
+      touchJoystickPuck.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
+      const nx = dx / maxR;
+      const ny = -dy / maxR;
+      const mag = Math.hypot(nx, ny);
+      if (mag < 0.09) {
+        joyVecX = 0; joyVecY = 0;
+      } else {
+        const s = (mag - 0.09) / 0.91;
+        const c = s * (0.45 + 0.55 * s);
+        joyVecX = (nx / mag) * c;
+        joyVecY = (ny / mag) * c;
+      }
+    }
+
+    function resetJoystick() {
+      joyTouchId = null;
+      joyMouseActive = false;
+      joyVecX = 0;
+      joyVecY = 0;
+      touchJoystickEl.classList.remove('active');
+      touchJoystickPuck.style.transform = 'translate(0px, 0px)';
+    }
+
+    touchJoystickEl.addEventListener('touchstart', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      hasDetectedTouch = true;
+      camTransition.active = false;
+      if (joyTouchId === null && e.changedTouches.length > 0) {
+        const t = e.changedTouches[0];
+        joyTouchId = t.identifier;
+        touchJoystickEl.classList.add('active');
+        updateJoystickXY(t.clientX, t.clientY);
+      }
+    }, { passive: false });
+
+    touchJoystickEl.addEventListener('touchmove', (e) => {
+      if (joyTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) {
+          e.preventDefault(); e.stopPropagation();
+          updateJoystickXY(e.changedTouches[i].clientX, e.changedTouches[i].clientY);
+          break;
+        }
+      }
+    }, { passive: false });
+
+    const onJoyEnd = (e) => {
+      if (joyTouchId === null) return;
+      for (let i = 0; i < e.changedTouches.length; i++) {
+        if (e.changedTouches[i].identifier === joyTouchId) { resetJoystick(); break; }
+      }
+    };
+    touchJoystickEl.addEventListener('touchend', onJoyEnd);
+    touchJoystickEl.addEventListener('touchcancel', onJoyEnd);
+    touchJoystickEl.addEventListener('mousedown', (e) => {
+      e.preventDefault(); e.stopPropagation();
+      camTransition.active = false;
+      joyMouseActive = true;
+      touchJoystickEl.classList.add('active');
+      updateJoystickXY(e.clientX, e.clientY);
+    });
+    window.addEventListener('mousemove', (e) => { if (joyMouseActive) updateJoystickXY(e.clientX, e.clientY); });
+    window.addEventListener('mouseup', () => { if (joyMouseActive) resetJoystick(); });
+
+    function bindHold(el, dir) {
+      const start = (e) => { e.preventDefault(); e.stopPropagation(); camTransition.active = false; walkElevDir = dir; el.classList.add('pressed'); };
+      const stop = () => { if (walkElevDir === dir) walkElevDir = 0; el.classList.remove('pressed'); };
+      el.addEventListener('touchstart', start, { passive: false });
+      el.addEventListener('touchend', stop);
+      el.addEventListener('touchcancel', stop);
+      el.addEventListener('mousedown', start);
+      window.addEventListener('mouseup', stop);
+    }
+    bindHold(document.getElementById('btn-walk-up'), 1);
+    bindHold(document.getElementById('btn-walk-down'), -1);
+
+    function applyWalkSnapTurn(deltaRad) {
+      playClick();
+      camTransition.active = false;
+      if (activeXRMode === 'ar-1to1' && renderer.xr.isPresenting) {
+        rotateWorldRootAroundARViewer(deltaRad);
+      } else if (!renderer.xr.isPresenting) {
+        yaw += deltaRad;
+        camera.rotation.set(pitch, yaw, 0);
+        syncOrbitFromRig();
+      }
+    }
+    document.getElementById('btn-walk-turn-l').addEventListener('click', (e) => { e.stopPropagation(); applyWalkSnapTurn(Math.PI / 6); });
+    document.getElementById('btn-walk-turn-r').addEventListener('click', (e) => { e.stopPropagation(); applyWalkSnapTurn(-Math.PI / 6); });
+
+    // Multi-Touch Engine (Phone Orbit/Walk & Tabletop AR Pinch/Spin/Pan)
+    let touchMode = null;
+    let prevTX = 0, prevTY = 0, touchStartTime = 0, touchMoved = 0;
+    let prevPinchDist = 0, prevMidX = 0, prevMidY = 0, lastPinchTime = 0;
+
+    function getSceneTouches(list) {
+      const out = [];
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i];
+        if (joyTouchId !== null && t.identifier === joyTouchId) continue;
+        if (t.target && t.target.closest && t.target.closest('.dock-anchor, .top-left-badge, .top-right-actions, #touch-walk-hud')) continue;
+        out.push(t);
+      }
+      return out;
+    }
+
+    function pinchInfo(a, b) {
+      return {
+        dist: Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY),
+        mx: (a.clientX + b.clientX) * 0.5,
+        my: (a.clientY + b.clientY) * 0.5
+      };
+    }
+
+    window.addEventListener('touchstart', (e) => {
+      if (!hasDetectedTouch) { hasDetectedTouch = true; syncContextualHUD(); }
+      const st = getSceneTouches(e.touches);
+      if (st.length === 0) return;
+      if (openSheetId) closeAllSheets();
+
+      if (st.length === 1) {
+        touchMode = 'single';
+        prevTX = st[0].clientX;
+        prevTY = st[0].clientY;
+        touchStartTime = performance.now();
+        touchMoved = 0;
+        camTransition.active = false;
+      } else {
+        touchMode = 'pinch';
+        const info = pinchInfo(st[0], st[1]);
+        prevPinchDist = info.dist;
+        prevMidX = info.mx;
+        prevMidY = info.my;
+        lastPinchTime = performance.now();
+        camTransition.active = false;
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchmove', (e) => {
+      if (!touchMode) return;
+      const st = getSceneTouches(e.touches);
+      if (st.length === 0) return;
+
+      if (st.length >= 2) {
+        e.preventDefault();
+        lastPinchTime = performance.now();
+        const info = pinchInfo(st[0], st[1]);
+        if (prevPinchDist > 8 && info.dist > 8) {
+          if (activeXRMode === 'ar-tabletop' && renderer.xr.isPresenting) {
+            tabletopScale = THREE.MathUtils.clamp(tabletopScale * (info.dist / prevPinchDist), 0.001, 0.35);
+            const pdx = info.mx - prevMidX;
+            const pdy = info.my - prevMidY;
+            if (Math.abs(pdx) > 0.2 || Math.abs(pdy) > 0.2) {
+              const xrCam = renderer.xr.getCamera();
+              const q = new THREE.Quaternion();
+              xrCam.getWorldQuaternion(q);
+              const rVec = new THREE.Vector3(1, 0, 0).applyQuaternion(q);
+              rVec.y = 0;
+              if (rVec.lengthSq() > 1e-5) rVec.normalize();
+              tabletopAnchor.addScaledVector(rVec, pdx * 0.0016);
+              tabletopAnchor.y -= pdy * 0.0016;
+            }
+            applyTabletopTransform();
+          } else if (!renderer.xr.isPresenting) {
+            const { forward, right, up } = getCameraBasis();
+            if (navMode === 'orbit') {
+              const ratio = prevPinchDist / info.dist;
+              orbitRadius = THREE.MathUtils.clamp(orbitRadius * (1 + (ratio - 1) * 1.15), 1.2, 260.0);
+              const pFactor = Math.max(0.005, orbitRadius * 0.0014);
+              orbitTarget.addScaledVector(right, -(info.mx - prevMidX) * pFactor);
+              orbitTarget.addScaledVector(up, (info.my - prevMidY) * pFactor);
+              applyOrbitToRig();
+            } else {
+              rig.position.addScaledVector(forward, (info.dist - prevPinchDist) * 0.03);
+              syncOrbitFromRig();
+            }
+          }
+        }
+        prevPinchDist = info.dist;
+        prevMidX = info.mx;
+        prevMidY = info.my;
+        return;
+      }
+
+      if (st.length === 1 && touchMode === 'single') {
+        const t = st[0];
+        const dx = t.clientX - prevTX;
+        const dy = t.clientY - prevTY;
+        touchMoved += Math.hypot(dx, dy);
+        prevTX = t.clientX;
+        prevTY = t.clientY;
+
+        if (activeXRMode === 'ar-tabletop' && renderer.xr.isPresenting) {
+          e.preventDefault();
+          tabletopYaw += dx * 0.007;
+          applyTabletopTransform();
+        } else if (!renderer.xr.isPresenting) {
+          e.preventDefault();
+          if (navMode === 'orbit') {
+            yaw -= dx * 0.0052;
+            pitch = clampPitch(pitch - dy * 0.0052);
+            applyOrbitToRig();
+          } else {
+            yaw -= dx * 0.0046;
+            pitch = clampPitch(pitch - dy * 0.0046);
+            camera.rotation.set(pitch, yaw, 0);
+            syncOrbitFromRig();
+          }
+        }
+      }
+    }, { passive: false });
+
+    window.addEventListener('touchend', (e) => {
+      const st = getSceneTouches(e.touches);
+      if (st.length === 0) {
+        if (
+          activeXRMode === 'ar-tabletop' &&
+          renderer.xr.isPresenting &&
+          touchMode === 'single' &&
+          touchMoved < 10 &&
+          performance.now() - touchStartTime < 240 &&
+          performance.now() - lastPinchTime > 480 &&
+          arHitReticle.visible &&
+          e.target === arTouchSurface
+        ) {
+          placeTabletopAtReticleOrFront(false);
+        }
+        touchMode = null;
+      } else if (st.length === 1) {
+        touchMode = 'single';
+        prevTX = st[0].clientX;
+        prevTY = st[0].clientY;
+        touchMoved = 999;
+      }
+    });
+
+    function updateDesktopMovement(dt) {
+      if (renderer.xr.isPresenting) return;
+
+      if (camTransition.active) {
+        const t = Math.min(1, (performance.now() - camTransition.startTime) / camTransition.duration);
+        const ease = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        rig.position.lerpVectors(camTransition.startPos, camTransition.endPos, ease);
+        yaw = THREE.MathUtils.lerp(camTransition.startYaw, camTransition.endYaw, ease);
+        pitch = THREE.MathUtils.lerp(camTransition.startPitch, camTransition.endPitch, ease);
+        camera.rotation.set(pitch, yaw, 0);
+        syncOrbitFromRig(camTransition.endOrbitDist);
+        if (t >= 1) camTransition.active = false;
+      }
+
+      const speed = (moveKeys.sprint ? 12.5 : 5.6) * dt;
+      const fwdDir = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
+      const rightDir = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
+
+      const moveFwd = THREE.MathUtils.clamp(((moveKeys.fwd ? 1 : 0) - (moveKeys.back ? 1 : 0)) + joyVecY, -1, 1);
+      const moveRight = THREE.MathUtils.clamp(((moveKeys.right ? 1 : 0) - (moveKeys.left ? 1 : 0)) + joyVecX, -1, 1);
+      const moveUp = THREE.MathUtils.clamp(((moveKeys.up ? 1 : 0) - (moveKeys.down ? 1 : 0)) + walkElevDir * 0.72, -1, 1);
+
+      if (Math.abs(moveFwd) > 0.001 || Math.abs(moveRight) > 0.001 || Math.abs(moveUp) > 0.001) {
+        camTransition.active = false;
+        if (navMode === 'orbit') {
+          orbitTarget.addScaledVector(fwdDir, moveFwd * speed);
+          orbitTarget.addScaledVector(rightDir, moveRight * speed);
+          orbitTarget.y = Math.max(0.1, orbitTarget.y + moveUp * speed * 0.75);
+          applyOrbitToRig();
+        } else {
+          rig.position.addScaledVector(fwdDir, moveFwd * speed);
+          rig.position.addScaledVector(rightDir, moveRight * speed);
+          rig.position.y = Math.max(0.4, rig.position.y + moveUp * speed * 0.75);
+          syncOrbitFromRig();
+        }
+      }
+    }
+
+    // =========================================================================
+    // 9. LOAD MEDIATHEQUE_VENISSIEUX.GLB & CALIBRATE PERRAULT MATERIALS
+    // =========================================================================
+    function isDescendantOf(obj, ancestor) {
+      if (!ancestor) return false;
+      for (let p = obj; p; p = p.parent) if (p === ancestor) return true;
+      return false;
+    }
+
+    const perfAlphaTex = createPerforatedAlphaTexture();
+    const loader = new GLTFLoader();
+    loader.load(
+      './mediatheque_venissieux.glb?v=1.0.0',
+      (gltf) => {
+        const model = gltf.scene;
+        worldRoot.add(model);
+
+        roofGroup = model.getObjectByName('Roof_Group');
+        towerGroup = model.getObjectByName('Tower_Group');
+        siteGroup = model.getObjectByName('Site_Context_Group');
+        horizonGroup = model.getObjectByName('Horizon_Skirt_Group');
+
+        const siteBox = new THREE.Box3();
+        const bldgBox = new THREE.Box3();
+        const tmpBox = new THREE.Box3();
+
+        model.traverse((child) => {
+          if (!child.isMesh) return;
+          const n = (child.name || '').toLowerCase();
+          const isHorizon = isDescendantOf(child, horizonGroup);
+
+          if (!IS_MOBILE) {
+            child.castShadow = !isHorizon && !n.includes('glass');
+            child.receiveShadow = true;
+          }
+
+          // Material refinement for architectural glass, perforated louvers & emissive lanterns
+          if (child.material && !Array.isArray(child.material)) {
+            const mat = child.material;
+            const mn = (mat.name || '').toLowerCase();
+            mat.side = THREE.DoubleSide;
+
+            if (mn.includes('glass_outer') || mn.includes('glass_clear')) {
+              const isOuter = mn.includes('outer');
+              const phys = new THREE.MeshPhysicalMaterial({
+                name: mat.name,
+                color: isOuter ? new THREE.Color(0x9cb9b4) : new THREE.Color(0xcce4ee),
+                roughness: isOuter ? 0.05 : 0.04,
+                metalness: isOuter ? 0.16 : 0.06,
+                reflectivity: 0.95,
+                clearcoat: 1.0,
+                clearcoatRoughness: 0.04,
+                transparent: true,
+                opacity: isOuter ? 0.28 : 0.18,
+                depthWrite: false,
+                side: THREE.DoubleSide
+              });
+              child.material = phys;
+              child.renderOrder = isOuter ? 3 : 2;
+            } else if (mn.includes('glass_frosted')) {
+              const phys = new THREE.MeshPhysicalMaterial({
+                name: mat.name,
+                color: new THREE.Color(0x88aca6),
+                roughness: 0.26,
+                metalness: 0.12,
+                clearcoat: 0.85,
+                clearcoatRoughness: 0.08,
+                transparent: false,
+                opacity: 1.0,
+                side: THREE.DoubleSide
+              });
+              child.material = phys;
+            } else if (mn.includes('alum_louver_perf')) {
+              mat.alphaMap = null;
+              mat.transparent = false;
+              mat.depthWrite = true;
+              mat.opacity = 1.0;
+              mat.alphaTest = 0;
+              mat.color.setHex(0x6d7774);
+              mat.roughness = 0.30;
+              mat.metalness = 0.84;
+              mat.needsUpdate = true;
+            } else if (mn.includes('light_warm')) {
+              mat.emissive = new THREE.Color(0xffd89c);
+              mat.emissiveIntensity = 1.8;
+              warmLightMats.push(mat);
+            } else if (mn.includes('light_office')) {
+              mat.emissive = new THREE.Color(0xe6f2ff);
+              mat.emissiveIntensity = 1.5;
+              officeLightMats.push(mat);
+            }
+          }
+
+          const isTransparent = child.material && !Array.isArray(child.material) && child.material.transparent && child.material.opacity < 0.55;
+          if (!isTransparent && !n.includes('canop') && !n.includes('glass')) {
+            vrCollisionMeshes.push(child);
+          }
+          if (n.includes('floor') || n.includes('slab') || n.includes('plaza') || n.includes('paving') || n.includes('roof_deck') || n.includes('tram') || n.includes('grass')) {
+            walkableMeshes.push(child);
+          }
+
+          if (!isHorizon) {
+            tmpBox.setFromObject(child);
+            if (!tmpBox.isEmpty()) {
+              siteBox.union(tmpBox);
+              if (!isDescendantOf(child, siteGroup)) bldgBox.union(tmpBox);
+            }
+          }
+        });
+
+        if (!siteBox.isEmpty()) {
+          const s = new THREE.Vector3(), c = new THREE.Vector3();
+          siteBox.getSize(s); siteBox.getCenter(c);
+          fullSiteCenter.set(c.x, 0, c.z);
+          fullSiteMaxSpan = Math.max(s.x, s.z, 64.0);
+        }
+        if (!bldgBox.isEmpty()) {
+          const s = new THREE.Vector3(), c = new THREE.Vector3();
+          bldgBox.getSize(s); bldgBox.getCenter(c);
+          buildingCenter.set(c.x, 0, c.z);
+          buildingMaxSpan = Math.max(s.x, s.z, 54.0);
+        }
+
+        modelLoaded = true;
+        syncLayerVisibility();
+        applyLightingMood(currentMood, true);
+        applyVisualStyle(currentStyle, true);
+
+        const initVp = parseInt(URL_PARAMS.get('view') || '0', 10);
+        goToViewpoint(Number.isFinite(initVp) ? initVp : 0, false);
+        syncContextualHUD();
+
+        statusDot.classList.add('ready');
+        loadingScreen.classList.add('hidden');
+      },
+      (xhr) => {
+        if (xhr.total > 0) {
+          const pct = Math.round((xhr.loaded / xhr.total) * 100);
+          loadingSub.textContent = `Downloading architectural model · ${pct}%`;
+        }
+      },
+      (err) => {
+        console.error('GLB load failed:', err);
+        loadingText.textContent = 'Model Failed to Load';
+        loadingSub.textContent = 'Ensure ./mediatheque_venissieux.glb is served via HTTP/HTTPS';
+      }
+    );
+
+    // =========================================================================
+    // 10. WEBXR VR: PARABOLIC TELEPORT, FLOOR FOLLOWING & SLEEK GLASS 3D HUD
+    // =========================================================================
+    const vrRaycaster = new THREE.Raycaster();
+    const tempMatrix = new THREE.Matrix4();
+
+    function isActuallyVisible(obj) {
+      for (let o = obj; o; o = o.parent) if (!o.visible) return false;
+      return true;
+    }
+
+    // Parabolic Teleport Reticle + 24-Segment Arc
+    const vrTeleportReticle = new THREE.Group();
+    const tpRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.22, 0.30, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, side: THREE.DoubleSide })
+    );
+    const tpDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.20, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.28, side: THREE.DoubleSide })
+    );
+    vrTeleportReticle.add(tpRing, tpDisc);
+    vrTeleportReticle.visible = false;
+    scene.add(vrTeleportReticle);
+
+    const VR_ARC_SEGS = 24;
+    const vrArcPos = new Float32Array((VR_ARC_SEGS + 1) * 3);
+    const vrArcGeo = new THREE.BufferGeometry();
+    vrArcGeo.setAttribute('position', new THREE.BufferAttribute(vrArcPos, 3));
+    const vrArcMat = new THREE.LineBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: 0.92 });
+    const vrArcLine = new THREE.Line(vrArcGeo, vrArcMat);
+    vrArcLine.frustumCulled = false;
+    vrArcLine.visible = false;
+    scene.add(vrArcLine);
+
+    let vrTeleportValid = false;
+    const vrTeleportTarget = new THREE.Vector3();
+
+    // Tabletop AR Surface Hit-Test Reticle
+    const arHitReticle = new THREE.Group();
+    const arRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.08, 0.11, 32).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x22c55e, side: THREE.DoubleSide })
+    );
+    arHitReticle.add(arRing);
+    arHitReticle.matrixAutoUpdate = false;
+    arHitReticle.visible = false;
+    scene.add(arHitReticle);
+
+    // Reimagined Sleek Smoked-Glass VR Floating HUD (Auto-Follow + Y/B Summon)
+    const VR_HUD_W = 768, VR_HUD_H = 340;
+    const vrHudCanvas = document.createElement('canvas');
+    vrHudCanvas.width = VR_HUD_W;
+    vrHudCanvas.height = VR_HUD_H;
+    const vrHudCtx = vrHudCanvas.getContext('2d');
+    const vrHudTex = new THREE.CanvasTexture(vrHudCanvas);
+    vrHudTex.colorSpace = THREE.SRGBColorSpace;
+    const vrHudMesh = new THREE.Mesh(
+      new THREE.PlaneGeometry(0.92, 0.41),
+      new THREE.MeshBasicMaterial({ map: vrHudTex, transparent: true, side: THREE.DoubleSide })
+    );
+    vrHudMesh.visible = false;
+    scene.add(vrHudMesh);
+
+    const vrHudDot = new THREE.Mesh(
+      new THREE.SphereGeometry(0.01, 12, 12),
+      new THREE.MeshBasicMaterial({ color: 0xf59e0b })
+    );
+    vrHudDot.visible = false;
+    scene.add(vrHudDot);
+
+    let vrHudFollow = true;
+    let vrHudHoverId = null;
+    let vrHudRecentering = false;
+    let vrHudOutTimer = 0;
+    let needInitVRHud = false;
+    const vrHudTargetPos = new THREE.Vector3();
+    const vrHudTargetQuat = new THREE.Quaternion();
+    const _vrDummy = new THREE.Object3D();
+
+    const VR_BTNS = [
+      { id: 'prev',   x:  28, y: 162, w: 166, h: 66 },
+      { id: 'next',   x: 208, y: 162, w: 166, h: 66 },
+      { id: 'mood',   x: 388, y: 162, w: 166, h: 66 },
+      { id: 'style',  x: 568, y: 162, w: 172, h: 66 },
+      { id: 'roof',   x:  28, y: 242, w: 166, h: 66 },
+      { id: 'site',   x: 208, y: 242, w: 166, h: 66 },
+      { id: 'follow', x: 388, y: 242, w: 166, h: 66 },
+      { id: 'hide',   x: 568, y: 242, w: 172, h: 66 }
+    ];
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, r);
+      ctx.closePath();
+    }
+
+    function updateVRHudCanvas() {
+      if (!vrHudCtx) return;
+      vrHudCtx.clearRect(0, 0, VR_HUD_W, VR_HUD_H);
+
+      // Sleek frosted dark-glass card
+      roundRect(vrHudCtx, 6, 6, VR_HUD_W - 12, VR_HUD_H - 12, 28);
+      vrHudCtx.fillStyle = 'rgba(15, 18, 24, 0.92)';
+      vrHudCtx.fill();
+      vrHudCtx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+      vrHudCtx.lineWidth = 3;
+      vrHudCtx.stroke();
+
+      const vp = VIEWPOINTS[currentViewIdx] || VIEWPOINTS[0];
+      vrHudCtx.fillStyle = '#f59e0b';
+      vrHudCtx.font = '600 18px sans-serif';
+      vrHudCtx.fillText('MÉDIATHÈQUE DE VÉNISSIEUX · VR WALKTHROUGH', 30, 48);
+
+      vrHudCtx.fillStyle = '#f8fafc';
+      vrHudCtx.font = '700 28px sans-serif';
+      vrHudCtx.fillText(`${vp.num} · ${vp.name}`, 30, 92);
+
+      vrHudCtx.fillStyle = 'rgba(226, 232, 240, 0.68)';
+      vrHudCtx.font = '17px sans-serif';
+      vrHudCtx.fillText('Trigger: Teleport / Click  ·  Left Stick: Walk  ·  Right Stick: Turn / Height  ·  Y/B: HUD', 30, 132);
+
+      const specs = {
+        prev:   { label: '← Prev View', bg: 'rgba(255,255,255,0.10)', fg: '#f8fafc' },
+        next:   { label: 'Next View →', bg: 'rgba(255,255,255,0.10)', fg: '#f8fafc' },
+        mood:   { label: `Light: ${MOOD_PROFILES[currentMood].label}`, bg: 'rgba(245,158,11,0.22)', fg: '#fde68a' },
+        style:  { label: `Look: ${currentStyle.toUpperCase()}`, bg: 'rgba(255,255,255,0.10)', fg: '#f8fafc' },
+        roof:   { label: roofVisible ? 'Roof: ON' : 'Roof: CUT', bg: roofVisible ? 'rgba(255,255,255,0.12)' : '#f59e0b', fg: roofVisible ? '#f8fafc' : '#0f1218' },
+        site:   { label: siteVisible ? 'Site: ON' : 'Site: OFF', bg: siteVisible ? 'rgba(255,255,255,0.12)' : '#f59e0b', fg: siteVisible ? '#f8fafc' : '#0f1218' },
+        follow: { label: vrHudFollow ? 'HUD: Follow' : 'HUD: Pinned', bg: vrHudFollow ? 'rgba(34,197,94,0.25)' : 'rgba(255,255,255,0.08)', fg: '#f8fafc' },
+        hide:   { label: 'Hide (Y/B)', bg: 'rgba(239,68,68,0.82)', fg: '#ffffff' }
+      };
+
+      for (const b of VR_BTNS) {
+        const sp = specs[b.id];
+        const hov = vrHudHoverId === b.id;
+        roundRect(vrHudCtx, b.x, b.y, b.w, b.h, 16);
+        vrHudCtx.fillStyle = hov ? '#ffffff' : sp.bg;
+        vrHudCtx.fill();
+        vrHudCtx.strokeStyle = hov ? '#f59e0b' : 'rgba(255,255,255,0.16)';
+        vrHudCtx.lineWidth = hov ? 3 : 1.5;
+        vrHudCtx.stroke();
+
+        vrHudCtx.fillStyle = hov ? '#0f1218' : sp.fg;
+        vrHudCtx.font = '600 18px sans-serif';
+        vrHudCtx.textAlign = 'center';
+        vrHudCtx.textBaseline = 'middle';
+        vrHudCtx.fillText(sp.label, b.x + b.w * 0.5, b.y + b.h * 0.5 + 1);
+      }
+      vrHudCtx.textAlign = 'left';
+      vrHudCtx.textBaseline = 'alphabetic';
+      vrHudTex.needsUpdate = true;
+    }
+    updateVRHudCanvas();
+
+    function getVRHeadPose(outPos, outFwdFlat) {
+      const xrCam = renderer.xr.getCamera();
+      xrCam.getWorldPosition(outPos);
+      const q = new THREE.Quaternion();
+      xrCam.getWorldQuaternion(q);
+      outFwdFlat.set(0, 0, -1).applyQuaternion(q);
+      outFwdFlat.y = 0;
+      if (outFwdFlat.lengthSq() < 1e-5) outFwdFlat.set(0, 0, -1);
+      else outFwdFlat.normalize();
+    }
+
+    function positionVRHudInFrontOfUser(immediate = false) {
+      const hp = new THREE.Vector3(), hf = new THREE.Vector3();
+      getVRHeadPose(hp, hf);
+      const ty = Math.max(rig.position.y + 0.85, hp.y - 0.14);
+      vrHudTargetPos.set(hp.x + hf.x * 1.45, ty, hp.z + hf.z * 1.45);
+      _vrDummy.position.copy(vrHudTargetPos);
+      _vrDummy.lookAt(hp.x, ty + 0.06, hp.z);
+      vrHudTargetQuat.copy(_vrDummy.quaternion);
+      if (immediate) {
+        vrHudMesh.position.copy(vrHudTargetPos);
+        vrHudMesh.quaternion.copy(vrHudTargetQuat);
+        vrHudRecentering = false;
+        vrHudOutTimer = 0;
+      } else {
+        vrHudRecentering = true;
+      }
+    }
+
+    function summonOrToggleVRHud() {
+      playClick();
+      if (!vrHudMesh.visible) {
+        vrHudMesh.visible = true;
+        positionVRHudInFrontOfUser(true);
+        updateVRHudCanvas();
+        return;
+      }
+      const hp = new THREE.Vector3(), hf = new THREE.Vector3();
+      getVRHeadPose(hp, hf);
+      const toH = vrHudMesh.position.clone().sub(hp);
+      const hDist = Math.hypot(toH.x, toH.z);
+      const dot = hf.dot(new THREE.Vector3(toH.x, 0, toH.z).normalize());
+      if (hDist > 2.0 || dot < 0.72) positionVRHudInFrontOfUser(true);
+      else { vrHudMesh.visible = false; vrHudDot.visible = false; }
+    }
+
+    function handleVRHudBtn(id) {
+      playClick();
+      if (id === 'prev') goToViewpoint(currentViewIdx - 1, false);
+      else if (id === 'next') goToViewpoint(currentViewIdx + 1, false);
+      else if (id === 'mood') {
+        const order = ['day', 'golden', 'dusk'];
+        applyLightingMood(order[(order.indexOf(currentMood) + 1) % order.length], true);
+      } else if (id === 'style') {
+        const order = ['editorial', 'pbr', 'cad'];
+        applyVisualStyle(order[(order.indexOf(currentStyle) + 1) % order.length], true);
+      } else if (id === 'roof') { roofVisible = !roofVisible; syncLayerVisibility(); }
+      else if (id === 'site') { siteVisible = !siteVisible; syncLayerVisibility(); }
+      else if (id === 'follow') { vrHudFollow = !vrHudFollow; if (vrHudFollow) positionVRHudInFrontOfUser(false); updateVRHudCanvas(); }
+      else if (id === 'hide') { vrHudMesh.visible = false; vrHudDot.visible = false; }
+    }
+
+    const controllerFactory = new XRControllerModelFactory();
+    const controllers = [];
+    for (let i = 0; i < 2; i++) {
+      const ctrl = renderer.xr.getController(i);
+      rig.add(ctrl);
+      const lineGeo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -4.5)]);
+      const laser = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xf59e0b }));
+      ctrl.add(laser);
+      ctrl.userData.laser = laser;
+
+      ctrl.addEventListener('selectstart', () => {
+        if (activeXRMode !== 'vr') return;
+        tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+        vrRaycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+        vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+        vrRaycaster.near = 0.05;
+        vrRaycaster.far = 8;
+        if (vrHudMesh.visible) {
+          const hits = vrRaycaster.intersectObject(vrHudMesh, false);
+          if (hits.length > 0 && hits[0].uv) {
+            const px = hits[0].uv.x * VR_HUD_W;
+            const py = (1 - hits[0].uv.y) * VR_HUD_H;
+            const b = VR_BTNS.find((btn) => px >= btn.x && px <= btn.x + btn.w && py >= btn.y && py <= btn.y + btn.h);
+            if (b) { handleVRHudBtn(b.id); return; }
+          }
+        }
+        if (vrTeleportValid) {
+          const hw = new THREE.Vector3();
+          renderer.xr.getCamera().getWorldPosition(hw);
+          rig.position.x += vrTeleportTarget.x - hw.x;
+          rig.position.z += vrTeleportTarget.z - hw.z;
+          rig.position.y = vrTeleportTarget.y;
+          rig.updateMatrixWorld(true);
+          playClick();
+        }
+      });
+
+      const grip = renderer.xr.getControllerGrip(i);
+      grip.add(controllerFactory.createControllerModel(grip));
+      rig.add(grip);
+      controllers.push(ctrl);
+    }
+
+    function traceVRTeleportArc(ctrl) {
+      const meshes = vrCollisionMeshes.length > 0 ? vrCollisionMeshes : walkableMeshes;
+      if (meshes.length === 0) return { active: false, valid: false };
+      tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+      const origin = new THREE.Vector3().setFromMatrixPosition(ctrl.matrixWorld);
+      const dir = new THREE.Vector3(0, 0, -1).applyMatrix4(tempMatrix).normalize();
+      if (dir.y > 0.68) return { active: false, valid: false };
+
+      const v0 = 9.5, g = -9.8, dtStep = 0.085;
+      const p0 = origin.clone(), p1 = new THREE.Vector3(), seg = new THREE.Vector3();
+      vrArcPos[0] = origin.x; vrArcPos[1] = origin.y; vrArcPos[2] = origin.z;
+      let hitFound = false, hitValid = false, lastIdx = 0;
+      const hitPoint = new THREE.Vector3();
+
+      for (let s = 1; s <= VR_ARC_SEGS; s++) {
+        const t = s * dtStep;
+        p1.set(origin.x + dir.x * v0 * t, origin.y + dir.y * v0 * t + 0.5 * g * t * t, origin.z + dir.z * v0 * t);
+        seg.subVectors(p1, p0);
+        const len = seg.length();
+        if (len > 1e-4) {
+          vrRaycaster.ray.origin.copy(p0);
+          vrRaycaster.ray.direction.copy(seg).divideScalar(len);
+          vrRaycaster.near = 0;
+          vrRaycaster.far = len;
+          const hits = vrRaycaster.intersectObjects(meshes, false);
+          const first = hits.find((h) => isActuallyVisible(h.object));
+          if (first) {
+            hitPoint.copy(first.point);
+            vrArcPos[s * 3] = hitPoint.x; vrArcPos[s * 3 + 1] = hitPoint.y; vrArcPos[s * 3 + 2] = hitPoint.z;
+            lastIdx = s; hitFound = true;
+            if (first.face) {
+              const wn = first.face.normal.clone().transformDirection(first.object.matrixWorld);
+              if (wn.y > 0.55 && hitPoint.y >= -0.8 && hitPoint.y <= 18.0) hitValid = true;
+            }
+            break;
+          }
+        }
+        vrArcPos[s * 3] = p1.x; vrArcPos[s * 3 + 1] = p1.y; vrArcPos[s * 3 + 2] = p1.z;
+        lastIdx = s; p0.copy(p1);
+      }
+      const ex = vrArcPos[lastIdx * 3], ey = vrArcPos[lastIdx * 3 + 1], ez = vrArcPos[lastIdx * 3 + 2];
+      for (let s = lastIdx + 1; s <= VR_ARC_SEGS; s++) {
+        vrArcPos[s * 3] = ex; vrArcPos[s * 3 + 1] = ey; vrArcPos[s * 3 + 2] = ez;
+      }
+      vrArcGeo.attributes.position.needsUpdate = true;
+      return { active: hitFound, valid: hitValid, point: hitPoint };
+    }
+
+    function readAxes(gp) {
+      if (!gp || !gp.axes) return { x: 0, y: 0 };
+      const x = Math.abs(gp.axes[2] || 0) > Math.abs(gp.axes[0] || 0) ? (gp.axes[2] || 0) : (gp.axes[0] || 0);
+      const y = Math.abs(gp.axes[3] || 0) > Math.abs(gp.axes[1] || 0) ? (gp.axes[3] || 0) : (gp.axes[1] || 0);
+      return { x: Math.abs(x) > 0.14 ? x : 0, y: Math.abs(y) > 0.14 ? y : 0 };
+    }
+
+    const prevVRBtns = new Map();
+    let snapTurnCD = 0, manualElevTimer = 0;
+
+    function updateVRControllers(dt) {
+      const session = renderer.xr.getSession();
+      if (!session || activeXRMode !== 'vr') {
+        vrTeleportReticle.visible = false;
+        vrArcLine.visible = false;
+        vrHudDot.visible = false;
+        vrTeleportValid = false;
+        return;
+      }
+
+      if (needInitVRHud) {
+        needInitVRHud = false;
+        const vp = VIEWPOINTS[currentViewIdx] || VIEWPOINTS[0];
+        placeVRRigAtFloorPose(vp.floorPos, vp.yaw);
+        positionVRHudInFrontOfUser(true);
+      }
+
+      let nextHover = null, anyHud = false, dotSet = false;
+      const hudCtrls = new Set();
+      for (const ctrl of controllers) {
+        tempMatrix.identity().extractRotation(ctrl.matrixWorld);
+        vrRaycaster.ray.origin.setFromMatrixPosition(ctrl.matrixWorld);
+        vrRaycaster.ray.direction.set(0, 0, -1).applyMatrix4(tempMatrix);
+        vrRaycaster.near = 0.05; vrRaycaster.far = 8;
+        let len = 4.0;
+        if (vrHudMesh.visible) {
+          const hh = vrRaycaster.intersectObject(vrHudMesh, false);
+          if (hh.length > 0 && hh[0].uv) {
+            anyHud = true; hudCtrls.add(ctrl); len = hh[0].distance;
+            if (!dotSet) {
+              const hn = new THREE.Vector3(0, 0, 1).applyQuaternion(vrHudMesh.quaternion);
+              vrHudDot.position.copy(hh[0].point).addScaledVector(hn, 0.005);
+              vrHudDot.visible = true; dotSet = true;
+            }
+            const px = hh[0].uv.x * VR_HUD_W, py = (1 - hh[0].uv.y) * VR_HUD_H;
+            const b = VR_BTNS.find((btn) => px >= btn.x && px <= btn.x + btn.w && py >= btn.y && py <= btn.y + btn.h);
+            if (b) nextHover = b.id;
+          }
+        }
+        const posAttr = ctrl.userData.laser.geometry.attributes.position;
+        posAttr.setXYZ(1, 0, 0, -len);
+        posAttr.needsUpdate = true;
+      }
+      if (!dotSet) vrHudDot.visible = false;
+      if (nextHover !== vrHudHoverId) { vrHudHoverId = nextHover; updateVRHudCanvas(); }
+
+      // HUD Auto-follow
+      if (vrHudMesh.visible) {
+        const hp = new THREE.Vector3(), hf = new THREE.Vector3();
+        getVRHeadPose(hp, hf);
+        if (vrHudFollow && !anyHud) {
+          const toH = vrHudMesh.position.clone().sub(hp);
+          const hd = Math.hypot(toH.x, toH.z);
+          const dot = hf.dot(new THREE.Vector3(toH.x, 0, toH.z).normalize());
+          if (hd > 2.2 || hd < 0.6 || dot < -0.15 || Math.abs(vrHudMesh.position.y - hp.y) > 0.95) {
+            vrHudOutTimer += dt;
+            if (vrHudOutTimer > 0.45) positionVRHudInFrontOfUser(false);
+          } else {
+            vrHudOutTimer = Math.max(0, vrHudOutTimer - dt * 2);
+          }
+        }
+        if (vrHudRecentering) {
+          const a = 1 - Math.exp(-7.5 * dt);
+          vrHudMesh.position.lerp(vrHudTargetPos, a);
+          vrHudMesh.quaternion.slerp(vrHudTargetQuat, a);
+          if (vrHudMesh.position.distanceTo(vrHudTargetPos) < 0.05) { vrHudRecentering = false; vrHudOutTimer = 0; }
+        }
+      }
+
+      // Parabolic teleport arc
+      vrTeleportValid = false; vrTeleportReticle.visible = false; vrArcLine.visible = false;
+      if (!anyHud) {
+        for (const ctrl of controllers) {
+          if (hudCtrls.has(ctrl)) continue;
+          const res = traceVRTeleportArc(ctrl);
+          if (res.active) {
+            vrArcLine.visible = true;
+            if (res.valid) {
+              vrArcMat.color.setHex(0xf59e0b);
+              vrTeleportReticle.position.copy(res.point);
+              vrTeleportReticle.position.y += 0.015;
+              vrTeleportReticle.visible = true;
+              vrTeleportTarget.copy(res.point);
+              vrTeleportValid = true;
+            } else {
+              vrArcMat.color.setHex(0xef4444);
+            }
+            break;
+          }
+        }
+      }
+
+      if (snapTurnCD > 0) snapTurnCD -= dt;
+      if (manualElevTimer > 0) manualElevTimer -= dt;
+
+      // Thumbsticks & Buttons
+      const hp = new THREE.Vector3(), hf = new THREE.Vector3();
+      getVRHeadPose(hp, hf);
+      const hr = new THREE.Vector3(-hf.z, 0, hf.x).normalize();
+      let walked = false;
+
+      for (const src of session.inputSources) {
+        if (!src.gamepad) continue;
+        const gp = src.gamepad, hand = src.handedness || 'unknown';
+        const { x: axX, y: axY } = readAxes(gp);
+        const grip = !!(gp.buttons[1] && gp.buttons[1].pressed);
+
+        if (hand === 'left' && (axX !== 0 || axY !== 0)) {
+          const spd = (grip ? 9.5 : 4.6) * dt;
+          rig.position.addScaledVector(hf, -axY * spd);
+          rig.position.addScaledVector(hr, axX * spd);
+          walked = true;
+        } else if (hand === 'right') {
+          if (Math.abs(axX) > 0.62 && snapTurnCD <= 0) {
+            const delta = -Math.sign(axX) * (Math.PI / 6);
+            const hw = new THREE.Vector3();
+            renderer.xr.getCamera().getWorldPosition(hw);
+            const off = new THREE.Vector3(rig.position.x - hw.x, 0, rig.position.z - hw.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), delta);
+            rig.position.x = hw.x + off.x; rig.position.z = hw.z + off.z;
+            rig.rotation.y += delta;
+            snapTurnCD = 0.28;
+          }
+          if (Math.abs(axY) > 0.38) {
+            rig.position.y = THREE.MathUtils.clamp(rig.position.y - axY * 3.0 * dt, -0.5, 24.0);
+            manualElevTimer = 1.2;
+          }
+        }
+
+        gp.buttons.forEach((btn, idx) => {
+          const key = `${hand}_${idx}`;
+          const prev = prevVRBtns.get(key) || false;
+          if (btn.pressed && !prev) {
+            if (idx === 3) { vrHudMesh.visible = true; positionVRHudInFrontOfUser(true); playClick(); }
+            else if (idx === 4) { playClick(); goToViewpoint(currentViewIdx + (hand === 'left' ? -1 : 1), false); }
+            else if (idx === 5) summonOrToggleVRHud();
+          }
+          prevVRBtns.set(key, btn.pressed);
+        });
+      }
+
+      if (walked && manualElevTimer <= 0 && walkableMeshes.length > 0) {
+        const hw = new THREE.Vector3();
+        renderer.xr.getCamera().getWorldPosition(hw);
+        vrRaycaster.ray.origin.set(hw.x, rig.position.y + 0.6, hw.z);
+        vrRaycaster.ray.direction.set(0, -1, 0);
+        vrRaycaster.near = 0.02; vrRaycaster.far = 1.4;
+        const hits = vrRaycaster.intersectObjects(walkableMeshes, false);
+        const hit = hits.find((h) => isActuallyVisible(h.object) && h.face);
+        if (hit) {
+          const n = hit.face.normal.clone().transformDirection(hit.object.matrixWorld);
+          if (n.y > 0.55) {
+            const dy = hit.point.y - rig.position.y;
+            if (dy <= 0.55 && dy >= -0.65) rig.position.y = THREE.MathUtils.lerp(rig.position.y, hit.point.y, 1 - Math.exp(-14 * dt));
+          }
+        }
+      }
+    }
+
+    // =========================================================================
+    // 11. AR 1:1 WALK & AR TABLETOP HELPERS + SESSION LIFECYCLE
+    // =========================================================================
+    let hitTestSource = null;
+    let hitTestRequested = false;
+    let needInitialARAnchor = false;
+
+    function anchor1to1ARViewpoint(vp) {
+      const xrCam = renderer.xr.getCamera();
+      const cPos = new THREE.Vector3(), cQuat = new THREE.Quaternion();
+      xrCam.getWorldPosition(cPos);
+      xrCam.getWorldQuaternion(cQuat);
+      const uFwd = new THREE.Vector3(0, 0, -1).applyQuaternion(cQuat);
+      uFwd.y = 0;
+      const uYaw = uFwd.lengthSq() > 1e-5 ? Math.atan2(-uFwd.x, -uFwd.z) : 0;
+      const dYaw = uYaw - vp.yaw;
+      const rotEye = new THREE.Vector3(vp.eyePos[0], vp.eyePos[1], vp.eyePos[2]).applyAxisAngle(new THREE.Vector3(0, 1, 0), dYaw);
+
+      worldRoot.scale.set(1, 1, 1);
+      worldRoot.rotation.set(0, dYaw, 0);
+      worldRoot.position.set(cPos.x - rotEye.x, cPos.y - rotEye.y, cPos.z - rotEye.z);
+      arScaleTag.textContent = `1:1 · ${vp.short}`;
+    }
+
+    function rotateWorldRootAroundARViewer(deltaRad) {
+      const cPos = new THREE.Vector3();
+      renderer.xr.getCamera().getWorldPosition(cPos);
+      const off = new THREE.Vector3(worldRoot.position.x - cPos.x, 0, worldRoot.position.z - cPos.z).applyAxisAngle(new THREE.Vector3(0, 1, 0), deltaRad);
+      worldRoot.position.x = cPos.x + off.x;
+      worldRoot.position.z = cPos.z + off.z;
+      worldRoot.rotation.y += deltaRad;
+    }
+
+    function update1to1ARWalk(dt) {
+      if (Math.abs(joyVecX) < 0.001 && Math.abs(joyVecY) < 0.001 && walkElevDir === 0) return;
+      const q = new THREE.Quaternion();
+      renderer.xr.getCamera().getWorldQuaternion(q);
+      const fwd = new THREE.Vector3(0, 0, -1).applyQuaternion(q);
+      fwd.y = 0;
+      if (fwd.lengthSq() > 1e-5) fwd.normalize(); else fwd.set(0, 0, -1);
+      const right = new THREE.Vector3(-fwd.z, 0, fwd.x).normalize();
+      const spd = 4.2 * dt;
+      worldRoot.position.addScaledVector(fwd, -joyVecY * spd);
+      worldRoot.position.addScaledVector(right, -joyVecX * spd);
+      if (walkElevDir !== 0) worldRoot.position.y -= walkElevDir * 2.0 * dt;
+    }
+
+    function computeFitTabletopScale(distMeters = 0.85) {
+      const vFov = THREE.MathUtils.degToRad(camera.fov || 56);
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const visH = 2 * distMeters * Math.tan(vFov * 0.5);
+      const minSpan = Math.min(visH, visH * aspect);
+      const modelSpan = (siteVisible ? fullSiteMaxSpan : buildingMaxSpan) * 1.1;
+      return THREE.MathUtils.clamp((minSpan * 0.82) / Math.max(20, modelSpan), 0.0018, 0.08);
+    }
+
+    function applyTabletopTransform() {
+      const ctr = siteVisible ? fullSiteCenter : buildingCenter;
+      worldRoot.scale.setScalar(tabletopScale);
+      worldRoot.rotation.set(0, tabletopYaw, 0);
+      const off = ctr.clone().multiplyScalar(tabletopScale).applyAxisAngle(new THREE.Vector3(0, 1, 0), tabletopYaw);
+      worldRoot.position.copy(tabletopAnchor).sub(off);
+      const invRatio = Math.max(1, Math.round(1 / Math.max(tabletopScale, 0.0005)));
+      arScaleTag.textContent = `1:${invRatio}`;
+    }
+
+    function placeTabletopAtReticleOrFront(forceFront = false) {
+      if (!forceFront && arHitReticle.visible) {
+        tabletopAnchor.setFromMatrixPosition(arHitReticle.matrix);
+      } else {
+        const cPos = new THREE.Vector3(), cQuat = new THREE.Quaternion();
+        if (hasViewerPose) { cPos.copy(lastViewerPos); cQuat.copy(lastViewerQuat); }
+        else { const xc = renderer.xr.getCamera(); xc.getWorldPosition(cPos); xc.getWorldQuaternion(cQuat); }
+        const fwd = new THREE.Vector3(0, 0, -0.85).applyQuaternion(cQuat);
+        tabletopAnchor.copy(cPos).add(fwd);
+        tabletopAnchor.y -= 0.14;
+      }
+      applyTabletopTransform();
+    }
+
+    function frameFullExtentsPreview() {
+      const span = (siteVisible ? fullSiteMaxSpan : buildingMaxSpan) * 1.12;
+      const vFov = THREE.MathUtils.degToRad(camera.fov || 56);
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const minHalf = Math.atan(Math.tan(vFov * 0.5) * Math.min(1, aspect));
+      const ctr = siteVisible ? fullSiteCenter : buildingCenter;
+      camTransition.active = false;
+      orbitTarget.set(ctr.x, 4.0, ctr.z);
+      orbitRadius = THREE.MathUtils.clamp((span * 0.5 / Math.tan(minHalf)) * 1.08, 45, 220);
+      yaw = -0.78; pitch = -0.52;
+      applyOrbitToRig();
+    }
+
+    // Contextual AR Mini-Pill Button Wiring
+    document.getElementById('btn-ar-place').addEventListener('click', (e) => {
+      e.stopPropagation(); playClick();
+      if (activeXRMode === 'ar-1to1') anchor1to1ARViewpoint(VIEWPOINTS[currentViewIdx]);
+      else if (activeXRMode === 'ar-tabletop') {
+        if (renderer.xr.isPresenting) {
+          tabletopScale = computeFitTabletopScale(0.85);
+          placeTabletopAtReticleOrFront(!arHitReticle.visible);
+        } else frameFullExtentsPreview();
+      }
+    });
+    document.getElementById('btn-ar-smaller').addEventListener('click', (e) => {
+      e.stopPropagation(); playClick();
+      if (renderer.xr.isPresenting) { tabletopScale = Math.max(0.001, tabletopScale * 0.78); applyTabletopTransform(); }
+      else { orbitRadius = Math.min(260, orbitRadius * 1.22); applyOrbitToRig(); }
+    });
+    document.getElementById('btn-ar-larger').addEventListener('click', (e) => {
+      e.stopPropagation(); playClick();
+      if (renderer.xr.isPresenting) { tabletopScale = Math.min(0.35, tabletopScale * 1.28); applyTabletopTransform(); }
+      else { orbitRadius = Math.max(1.5, orbitRadius * 0.8); applyOrbitToRig(); }
+    });
+    document.getElementById('btn-ar-up').addEventListener('click', (e) => {
+      e.stopPropagation(); playClick();
+      if (activeXRMode === 'ar-tabletop' && renderer.xr.isPresenting) { tabletopAnchor.y += 0.08; applyTabletopTransform(); }
+      else if (activeXRMode === 'ar-1to1' && renderer.xr.isPresenting) { worldRoot.position.y -= 0.5; }
+      else { rig.position.y += 1.0; syncOrbitFromRig(); }
+    });
+    document.getElementById('btn-ar-down').addEventListener('click', (e) => {
+      e.stopPropagation(); playClick();
+      if (activeXRMode === 'ar-tabletop' && renderer.xr.isPresenting) { tabletopAnchor.y -= 0.08; applyTabletopTransform(); }
+      else if (activeXRMode === 'ar-1to1' && renderer.xr.isPresenting) { worldRoot.position.y += 0.5; }
+      else { rig.position.y = Math.max(0.4, rig.position.y - 1.0); syncOrbitFromRig(); }
+    });
+    document.getElementById('btn-ar-rot').addEventListener('click', (e) => {
+      e.stopPropagation(); playClick();
+      if (activeXRMode === 'ar-tabletop' && renderer.xr.isPresenting) { tabletopYaw += Math.PI / 4; applyTabletopTransform(); }
+      else if (activeXRMode === 'ar-1to1' && renderer.xr.isPresenting) { rotateWorldRootAroundARViewer(Math.PI / 4); }
+      else { yaw += Math.PI / 4; applyOrbitToRig(); }
+    });
+
+    async function endXRSessionIfAny() {
+      const s = renderer.xr.getSession();
+      if (s) { try { await s.end(); } catch (_) {} }
+    }
+
+    async function launchVR() {
+      closeAllSheets();
+      await endXRSessionIfAny();
+      resetJoystick();
+      if (!navigator.xr) { showToast('WebXR unavailable · Open on Meta Quest for VR', 3200); return; }
+      try {
+        const ok = await navigator.xr.isSessionSupported('immersive-vr');
+        if (!ok) { showToast('VR headset not detected on this device', 3200); return; }
+        renderer.xr.setReferenceSpaceType('local-floor');
+        const session = await navigator.xr.requestSession('immersive-vr', {
+          optionalFeatures: ['local-floor', 'bounded-floor', 'hand-tracking']
+        });
+        activeXRMode = 'vr';
+        await renderer.xr.setSession(session);
+        if (renderer.xr.setFoveation) renderer.xr.setFoveation(1.0);
+        worldRoot.position.set(0, 0, 0); worldRoot.rotation.set(0, 0, 0); worldRoot.scale.set(1, 1, 1);
+        syncLayerVisibility();
+        applyLightingMood(currentMood, true);
+        vrHudFollow = true; vrHudMesh.visible = true; needInitVRHud = true;
+        btnExitXR.classList.add('visible');
+        syncContextualHUD();
+        updateVRHudCanvas();
+        session.addEventListener('end', onXRSessionEnded);
+      } catch (err) {
+        showToast(`VR Error · ${err.message}`, 3200);
+      }
+    }
+
+    async function launchAR(mode) {
+      closeAllSheets();
+      if (IS_APPLE_AR && !navigator.xr) {
+        showToast(mode === 'ar-1to1' ? 'Launching Apple Quick Look (1:1 USDZ)...' : 'Launching Apple Quick Look (1:200 Tabletop)...');
+        (mode === 'ar-1to1' ? iosAr1to1Link : iosArTabletopLink).click();
+        return;
+      }
+      await endXRSessionIfAny();
+      resetJoystick();
+      activeXRMode = mode;
+      const isTabletop = (mode === 'ar-tabletop');
+
+      siteVisible = isTabletop;
+      syncLayerVisibility();
+      syncContextualHUD();
+
+      if (isTabletop) {
+        tabletopYaw = -0.52;
+        tabletopScale = computeFitTabletopScale(0.85);
+        arScaleTag.textContent = '1:200';
+      } else {
+        arScaleTag.textContent = '1:1 AR';
+      }
+
+      if (!navigator.xr) {
+        if (isTabletop) frameFullExtentsPreview();
+        else setNavMode('walk', false);
+        showToast(isTabletop ? 'Tabletop AR Preview · Open on Android / iOS for Live AR' : '1:1 AR Preview · Open on Android / iOS for Live AR', 3400);
+        return;
+      }
+
+      try {
+        const ok = await navigator.xr.isSessionSupported('immersive-ar');
+        if (!ok) {
+          if (isTabletop) frameFullExtentsPreview();
+          else setNavMode('walk', false);
+          showToast('Live AR requires ARCore Android Chrome or iOS Safari (Preview Active)', 3400);
+          return;
+        }
+        renderer.xr.setReferenceSpaceType('local');
+        const session = await navigator.xr.requestSession('immersive-ar', {
+          optionalFeatures: ['hit-test', 'dom-overlay', 'local-floor'],
+          domOverlay: { root: uiOverlay }
+        });
+        await renderer.xr.setSession(session);
+        if (renderer.xr.setFoveation) renderer.xr.setFoveation(1.0);
+        renderer.shadowMap.enabled = false;
+        applyLightingMood(currentMood, true);
+        vrHudMesh.visible = false;
+        btnExitXR.classList.add('visible');
+
+        rig.position.set(0, 0, 0); rig.rotation.set(0, 0, 0);
+        camera.position.set(0, 0, 0); camera.rotation.set(0, 0, 0);
+        rig.updateMatrixWorld(true);
+
+        hasViewerPose = false;
+        needInitialARAnchor = true;
+        hitTestRequested = false;
+        hitTestSource = null;
+        session.addEventListener('end', onXRSessionEnded);
+      } catch (err) {
+        if (isTabletop) frameFullExtentsPreview();
+        showToast(`AR Preview · ${err.message || 'HTTPS required'}`, 3200);
+      }
+    }
+
+    function onXRSessionEnded() {
+      hitTestRequested = false; hitTestSource = null; hasViewerPose = false;
+      arHitReticle.visible = false; vrTeleportReticle.visible = false;
+      vrArcLine.visible = false; vrHudDot.visible = false; vrHudMesh.visible = false;
+      resetJoystick();
+      activeXRMode = 'none';
+      btnExitXR.classList.remove('visible');
+
+      worldRoot.position.set(0, 0, 0); worldRoot.rotation.set(0, 0, 0); worldRoot.scale.set(1, 1, 1);
+      siteVisible = true;
+      syncLayerVisibility();
+      renderer.shadowMap.enabled = !IS_MOBILE;
+      applyLightingMood(currentMood, true);
+      syncContextualHUD();
+      goToViewpoint(currentViewIdx, false);
+    }
+
+    document.getElementById('btn-xr-vr').addEventListener('click', (e) => { e.stopPropagation(); playClick(); launchVR(); });
+    document.getElementById('btn-xr-ar-1to1').addEventListener('click', (e) => { e.stopPropagation(); playClick(); launchAR('ar-1to1'); });
+    document.getElementById('btn-xr-ar-tabletop').addEventListener('click', (e) => { e.stopPropagation(); playClick(); launchAR('ar-tabletop'); });
+    btnExitXR.addEventListener('click', async (e) => { e.stopPropagation(); playClick(); await endXRSessionIfAny(); onXRSessionEnded(); });
+
+    // Probe device WebXR capabilities to update badges softly inside the XR sheet
+    (async () => {
+      if (IS_APPLE_AR) {
+        const b1 = document.getElementById('badge-ar-1to1');
+        const bt = document.getElementById('badge-ar-tt');
+        b1.textContent = 'Apple USDZ'; b1.classList.add('live');
+        bt.textContent = 'Apple USDZ'; bt.classList.add('live');
+      }
+      if (navigator.xr) {
+        try {
+          if (await navigator.xr.isSessionSupported('immersive-vr')) {
+            const bv = document.getElementById('badge-vr');
+            bv.textContent = 'Ready'; bv.classList.add('live');
+          }
+          if (await navigator.xr.isSessionSupported('immersive-ar')) {
+            const b1 = document.getElementById('badge-ar-1to1');
+            const bt = document.getElementById('badge-ar-tt');
+            b1.textContent = 'WebXR Ready'; b1.classList.add('live');
+            bt.textContent = 'WebXR Ready'; bt.classList.add('live');
+          }
+        } catch (_) {}
+      }
+    })();
+
+    // =========================================================================
+    // 12. MAIN RENDER LOOP & RESIZE
+    // =========================================================================
+    let lastTime = performance.now();
+    renderer.setAnimationLoop((now, frame) => {
+      const dt = Math.min(0.08, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (renderer.xr.isPresenting) {
+        if (activeXRMode === 'vr') {
+          updateVRControllers(dt);
+        } else if (activeXRMode === 'ar-1to1' || activeXRMode === 'ar-tabletop') {
+          const session = renderer.xr.getSession();
+          const refSpace = renderer.xr.getReferenceSpace();
+          if (frame && refSpace) {
+            const pose = frame.getViewerPose(refSpace);
+            if (pose) {
+              const p = pose.transform.position, o = pose.transform.orientation;
+              lastViewerPos.set(p.x, p.y, p.z);
+              lastViewerQuat.set(o.x, o.y, o.z, o.w);
+              hasViewerPose = true;
+            }
+          }
+
+          if (activeXRMode === 'ar-tabletop' && session && frame) {
+            if (!hitTestRequested) {
+              hitTestRequested = true;
+              session.requestReferenceSpace('viewer').then((vs) => {
+                if (session.requestHitTestSource) {
+                  session.requestHitTestSource({ space: vs }).then((src) => { hitTestSource = src; }).catch(() => {});
+                }
+              }).catch(() => {});
+            }
+            if (hitTestSource && refSpace) {
+              const results = frame.getHitTestResults(hitTestSource);
+              if (results.length > 0) {
+                const hp = results[0].getPose(refSpace);
+                if (hp) { arHitReticle.visible = true; arHitReticle.matrix.fromArray(hp.transform.matrix); }
+              } else {
+                arHitReticle.visible = false;
+              }
+            }
+          }
+
+          if (needInitialARAnchor && hasViewerPose) {
+            needInitialARAnchor = false;
+            if (activeXRMode === 'ar-1to1') anchor1to1ARViewpoint(VIEWPOINTS[currentViewIdx]);
+            else {
+              tabletopScale = computeFitTabletopScale(0.85);
+              placeTabletopAtReticleOrFront(true);
+            }
+          }
+          if (activeXRMode === 'ar-1to1') update1to1ARWalk(dt);
+        }
+      } else {
+        updateDesktopMovement(dt);
+      }
+
+      renderer.render(scene, camera);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+  </script>
+</body>
+</html>

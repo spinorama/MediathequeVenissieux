@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Médiathèque de Vénissieux · Native iOS &amp; Android AR</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101318'/%3E%3Crect x='4' y='16' width='24' height='10' fill='none' stroke='%23e2e8f0' stroke-width='1.8'/%3E%3Crect x='9' y='7' width='14' height='9' fill='%23d97706' fill-opacity='0.88' stroke='%23f8fafc' stroke-width='1.5'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
+  <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.0.0/model-viewer.min.js"></script>
+  <style>
+    :root {
+      --glass-bg: rgba(15, 18, 24, 0.74);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --ink: #f4f6f8;
+      --ink-muted: rgba(226, 232, 240, 0.68);
+      --accent: #f59e0b;
+      --shadow: 0 12px 34px rgba(0, 0, 0, 0.28);
+      --blur: blur(20px) saturate(145%);
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: var(--font-sans);
+      background: radial-gradient(circle at 50% 42%, #eef2f6 0%, #cfd8e3 100%);
+      color: var(--ink);
+    }
+
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      --poster-color: transparent;
+      --progress-bar-color: #f59e0b;
+      --progress-bar-height: 3px;
+    }
+
+    /* Top Minimal Floating Pills */
+    .top-bar {
+      position: fixed;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(14px, env(safe-area-inset-left));
+      right: max(14px, env(safe-area-inset-right));
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .glass-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s ease;
+    }
+    .glass-pill:hover { background: rgba(15, 18, 24, 0.88); }
+
+    .spec-pill {
+      font-family: var(--font-mono);
+      font-size: 10.5px;
+      letter-spacing: 0.04em;
+      color: var(--ink-muted);
+      pointer-events: none;
+    }
+
+    /* Bottom Floating Glass Pill Dock */
+    .bottom-dock {
+      position: fixed;
+      left: 50%;
+      bottom: max(18px, env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      z-index: 25;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      width: calc(100vw - 24px);
+      max-width: 440px;
+      pointer-events: none;
+    }
+
+    .dock-capsule {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 999px;
+      background: var(--glass-bg);
+      backdrop-filter: var(--blur);
+      -webkit-backdrop-filter: var(--blur);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--shadow);
+      max-width: 100%;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      padding: 2px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      appearance: none;
+      border: none;
+      background: transparent;
+      color: var(--ink-muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+    .seg-btn.active {
+      background: rgba(255, 255, 255, 0.94);
+      color: #0f1218;
+    }
+
+    .launch-ar-btn {
+      pointer-events: auto;
+      appearance: none;
+      border: none;
+      background: var(--accent);
+      color: #0f1218;
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      padding: 11px 22px;
+      border-radius: 999px;
+      box-shadow: 0 10px 28px rgba(245, 158, 11, 0.38);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      white-space: nowrap;
+    }
+    .launch-ar-btn:active { transform: scale(0.97); }
+
+    .direct-links {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .direct-chip {
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(15, 18, 24, 0.62);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--ink-muted);
+      font-family: var(--font-mono);
+      font-size: 10px;
+      font-weight: 500;
+      text-decoration: none;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+    .direct-chip:hover {
+      background: rgba(15, 18, 24, 0.85);
+      color: var(--ink);
+    }
+
+    @media (max-width: 540px) {
+      .spec-pill { display: none; }
+      .seg-btn { padding: 8px 11px; font-size: 11.5px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-bar">
+    <a class="glass-pill" href="./index.html">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
+      3D &amp; VR Viewer
+    </a>
+    <div id="spec-pill" class="glass-pill spec-pill">1:200 TABLETOP · 0.85m × 0.75m · USDZ + GLB</div>
+  </div>
+
+  <model-viewer
+    id="mv"
+    src="./assets/mediatheque_tabletop.glb?v=1.0"
+    ios-src="./assets/mediatheque_tabletop.usdz?v=1.0#allowsContentScaling=1"
+    poster="./assets/poster.png?v=1.0"
+    alt="Médiathèque de Vénissieux (Dominique Perrault, 2001) Architectural AR Model"
+    ar
+    ar-modes="webxr scene-viewer quick-look"
+    ar-placement="floor"
+    ar-scale="auto"
+    camera-controls
+    touch-action="pan-y"
+    camera-orbit="-42deg 64deg 118%"
+    shadow-intensity="0.85"
+    shadow-softness="0.90"
+    exposure="0.90"
+    tone-mapping="neutral"
+  >
+    <button slot="ar-button" class="launch-ar-btn" style="position:fixed; bottom:max(82px, calc(env(safe-area-inset-bottom) + 68px)); left:50%; transform:translateX(-50%);">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></svg>
+      Launch Native AR
+    </button>
+  </model-viewer>
+
+  <div class="bottom-dock">
+    <div class="dock-capsule">
+      <div class="seg-group" role="group" aria-label="AR Scale Preset">
+        <button id="btn-tabletop" class="seg-btn active">1:200 Tabletop</button>
+        <button id="btn-1to1" class="seg-btn">1:1 Walk-In</button>
+      </div>
+    </div>
+    <div class="direct-links">
+      <a class="direct-chip" rel="ar" href="./assets/mediatheque_tabletop.usdz?v=1.0#allowsContentScaling=1">
+        <img src="./assets/poster.png" alt="" style="display:none;" />iOS Tabletop USDZ (1.9 MB)
+      </a>
+      <a class="direct-chip" rel="ar" href="./assets/mediatheque_1to1.usdz?v=1.0#allowsContentScaling=0">
+        <img src="./assets/poster.png" alt="" style="display:none;" />iOS 1:1 USDZ (1.7 MB)
+      </a>
+      <a id="android-sv-link" class="direct-chip" href="#" style="display:none;">Android Scene Viewer</a>
+    </div>
+  </div>
+
+  <script>
+    const mv = document.getElementById('mv');
+    const specPill = document.getElementById('spec-pill');
+    const btnTabletop = document.getElementById('btn-tabletop');
+    const btn1to1 = document.getElementById('btn-1to1');
+    const svLink = document.getElementById('android-sv-link');
+    const isAndroid = /Android/i.test(navigator.userAgent || '');
+
+    let preset = 'tabletop';
+
+    function updateAndroidLink() {
+      if (!isAndroid) return;
+      const rel = preset === '1to1'
+        ? './assets/mediatheque_1to1.glb?v=1.0'
+        : './assets/mediatheque_tabletop.glb?v=1.0';
+      const abs = new URL(rel, window.location.href).href;
+      const title = preset === '1to1'
+        ? 'Médiathèque de Vénissieux (1:1 Scale)'
+        : 'Médiathèque de Vénissieux (1:200 Tabletop)';
+      const resizable = preset === '1to1' ? 'false' : 'true';
+      svLink.href = `intent://arvr.google.com/scene-viewer/1.0?file=${encodeURIComponent(abs)}&mode=ar_preferred&resizable=${resizable}&title=${encodeURIComponent(title)}#Intent;scheme=https;package=com.google.ar.core;action=android.intent.action.VIEW;S.browser_fallback_url=${encodeURIComponent(window.location.href)};end;`;
+      svLink.style.display = 'inline-flex';
+    }
+
+    function setPreset(next) {
+      preset = next;
+      btnTabletop.classList.toggle('active', next === 'tabletop');
+      btn1to1.classList.toggle('active', next === '1to1');
+      if (next === '1to1') {
+        mv.setAttribute('src', './assets/mediatheque_1to1.glb?v=1.0');
+        mv.setAttribute('ios-src', './assets/mediatheque_1to1.usdz?v=1.0#allowsContentScaling=0');
+        mv.setAttribute('ar-scale', 'fixed');
+        mv.setAttribute('camera-orbit', '-38deg 70deg 125%');
+        specPill.textContent = '1:1 LIFE-SIZE · 54m × 64m × 17.5m · USDZ + GLB';
+      } else {
+        mv.setAttribute('src', './assets/mediatheque_tabletop.glb?v=1.0');
+        mv.setAttribute('ios-src', './assets/mediatheque_tabletop.usdz?v=1.0#allowsContentScaling=1');
+        mv.setAttribute('ar-scale', 'auto');
+        mv.setAttribute('camera-orbit', '-42deg 64deg 118%');
+        specPill.textContent = '1:200 TABLETOP · 0.85m × 0.75m · USDZ + GLB';
+      }
+      updateAndroidLink();
+    }
+
+    btnTabletop.addEventListener('click', () => setPreset('tabletop'));
+    btn1to1.addEventListener('click', () => setPreset('1to1'));
+    updateAndroidLink();
+  </script>
+</body>
+</html>
